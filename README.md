@@ -22,11 +22,15 @@ RiskLensAI/
 ├── docs/                # Architecture notes and phase verification checklists
 ├── backend/             # FastAPI backend service
 │   ├── .env.example
+│   ├── alembic/             # Database migrations
+│   ├── alembic.ini
 │   ├── pyproject.toml
 │   ├── app/
 │   │   ├── main.py
 │   │   ├── api/v1/
-│   │   └── core/
+│   │   ├── core/
+│   │   ├── db/
+│   │   └── models/
 │   └── tests/
 └── frontend/            # Next.js (App Router) + TypeScript + Tailwind CSS UI
     ├── .env.local.example
@@ -63,16 +67,23 @@ Copy `backend/.env.example` to `backend/.env`:
 Copy-Item .env.example .env
 ```
 
-### 4. Run the API server
+### 4. Run database migrations (after setting `DATABASE_URL` in `backend/.env`)
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+### 5. Run the API server
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - Health check: `http://127.0.0.1:8000/api/v1/health`
+- Database health check: `http://127.0.0.1:8000/api/v1/health/db`
 - Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`
 
-### 5. Run tests and linter
+### 6. Run tests and linter
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests -v
