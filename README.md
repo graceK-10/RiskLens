@@ -20,14 +20,23 @@ RiskLensAI/
 ├── README.md
 ├── .gitignore
 ├── docs/                # Architecture notes and phase verification checklists
-└── backend/             # FastAPI backend service
-    ├── .env.example
-    ├── pyproject.toml
-    ├── app/
-    │   ├── main.py
-    │   ├── api/v1/
-    │   └── core/
-    └── tests/
+├── backend/             # FastAPI backend service
+│   ├── .env.example
+│   ├── pyproject.toml
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── api/v1/
+│   │   └── core/
+│   └── tests/
+└── frontend/            # Next.js (App Router) + TypeScript + Tailwind CSS UI
+    ├── .env.local.example
+    ├── package.json
+    ├── next.config.ts
+    └── src/
+        ├── app/
+        ├── components/
+        ├── lib/
+        └── types/
 ```
 
 ## Local Setup (Backend)
@@ -57,7 +66,7 @@ Copy-Item .env.example .env
 ### 4. Run the API server
 
 ```powershell
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - Health check: `http://127.0.0.1:8000/api/v1/health`
@@ -66,16 +75,52 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ### 5. Run tests and linter
 
 ```powershell
-pytest tests -v
-ruff check .
+.\.venv\Scripts\python.exe -m pytest tests -v
+.\.venv\Scripts\python.exe -m ruff check .
 ```
+
+> **Windows Application Control note:** If Windows blocks `.venv\Scripts\*.exe` wrappers, run `pip`, `uvicorn`, `pytest`, and `ruff` via `.\.venv\Scripts\python.exe -m ...`.
+
+## Local Setup (Frontend)
+
+### 1. Install dependencies
+
+```powershell
+cd c:\RiskLensAI\frontend
+npm install
+```
+
+### 2. Configure environment variables
+
+Copy `frontend/.env.local.example` to `frontend/.env.local`:
+
+```powershell
+Copy-Item .env.local.example .env.local
+```
+
+### 3. Run the development server
+
+```powershell
+npm run dev
+```
+
+Open `http://localhost:3000` in your browser. When the FastAPI backend is running on `http://127.0.0.1:8000`, the status card on the home page displays **Connected**.
+
+### 4. Run lint and production build
+
+```powershell
+npm run lint
+npm run build
+```
+
+> **Windows Application Control note:** `package.json` uses `@next/swc-wasm-nodejs` and `--webpack` so Next.js builds cleanly even when native `@next/swc-win32-x64-msvc` `.node` binaries are blocked by Windows policy.
 
 ## Development Roadmap
 
 - [ ] **Phase 1: Foundation**
   - [x] 1.1 Initialize Git repository, `.gitignore`, `README.md`, and project structure
   - [x] 1.2 Scaffold FastAPI backend (`/api/v1/health`, config, CORS, Pytest, Ruff)
-  - [ ] 1.3 Scaffold Next.js + TypeScript + Tailwind frontend and connect to FastAPI
+  - [x] 1.3 Scaffold Next.js + TypeScript + Tailwind frontend and connect to FastAPI
   - [ ] 1.4 Configure Supabase PostgreSQL, Alembic migrations, and core tables
   - [ ] 1.5 Implement Supabase Auth, FastAPI JWT verification + RBAC, and Dashboard shell
   - [ ] 1.6 Verify Phase 1 auth, invalid token rejection, and org isolation
