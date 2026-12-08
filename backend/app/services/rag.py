@@ -93,7 +93,7 @@ class RagService:
     def __init__(
         self,
         api_key: str,
-        model_name: str = "gemini-2.5-flash",
+        model_name: str = "gemini-3.5-flash-lite",
         min_similarity: float = 0.35,
     ) -> None:
         self._client = genai.Client(api_key=api_key)

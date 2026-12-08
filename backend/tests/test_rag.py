@@ -63,7 +63,7 @@ async def test_rag_maps_verified_citations_and_ignores_hallucinated_indices() ->
 
     class _FakeModels:
         def generate_content(self, *, model: str, contents: str, config: object) -> object:
-            assert model == "gemini-2.5-flash"
+            assert model == "gemini-3.5-flash-lite"
             captured_prompts.append(contents)
             payload = {
                 "answer": "User passwords must be at least 14 characters long.",

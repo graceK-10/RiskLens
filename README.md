@@ -9,7 +9,7 @@ RiskLens helps organisations understand, identify, assess, document, and manage 
 - **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS
 - **Backend:** Python, FastAPI, Pydantic v2
 - **Database, Auth & Storage:** Supabase (PostgreSQL, `pgvector`, Auth, Storage)
-- **AI:** Google Gemini API (`gemini-2.5-flash` & `gemini-embedding-001`)
+- **AI:** Google Gemini API (`gemini-3.5-flash-lite` & `gemini-embedding-001`)
 - **Document Parsing:** PyMuPDF (`fitz`), `python-docx`
 - **Testing & CI:** Pytest + HTTPX, Playwright, Ruff, GitHub Actions
 
@@ -143,7 +143,7 @@ npm run build
   - [x] 2.5 Verify Phase 2 end-to-end
 - [ ] **Phase 3: AI Document Assistant**
   - [x] 3.1 Conversation & message models (`conversations`, `conversation_messages`) and Alembic migration `0003`
-  - [x] 3.2 Grounded Gemini RAG service (`gemini-2.5-flash` structured JSON, prompt-injection framing, verified citations)
+  - [x] 3.2 Grounded Gemini RAG service (`gemini-3.5-flash-lite` structured JSON, prompt-injection framing, verified citations)
   - [x] 3.3 Assistant API (`/api/v1/assistant/ask`, `/conversations`) & security tests
   - [x] 3.4 Frontend AI Document Assistant UI (`/assistant`)
   - [ ] 3.5 Verify Phase 3 end-to-end
