@@ -1,6 +1,8 @@
 from app.db.base import Base
 from app.models import (  # noqa: F401
     AuditLog,
+    Conversation,
+    ConversationMessage,
     Document,
     DocumentChunk,
     DocumentEmbedding,
@@ -17,6 +19,8 @@ def test_core_tables_registered_in_metadata() -> None:
         "documents",
         "document_chunks",
         "document_embeddings",
+        "conversations",
+        "conversation_messages",
     }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
 
@@ -48,3 +52,13 @@ def test_document_tables_have_expected_fks() -> None:
         fk.column.table.name for fk in Base.metadata.tables["document_embeddings"].foreign_keys
     }
     assert {"organisations", "document_chunks"}.issubset(emb_fks)
+
+    conv_fks = {
+        fk.column.table.name for fk in Base.metadata.tables["conversations"].foreign_keys
+    }
+    assert {"organisations", "users"}.issubset(conv_fks)
+
+    msg_fks = {
+        fk.column.table.name for fk in Base.metadata.tables["conversation_messages"].foreign_keys
+    }
+    assert {"organisations", "conversations"}.issubset(msg_fks)
