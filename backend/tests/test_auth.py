@@ -100,6 +100,8 @@ class _InMemorySession:
             return sum(1 for log in self.audit_logs if log.org_id == org_id)
         if "FROM documents" in sql:
             return 0
+        if "FROM risk_register" in sql:
+            return 0
         raise NotImplementedError(f"Unexpected scalar query in stub: {sql}")
 
 

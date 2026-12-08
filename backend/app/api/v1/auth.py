@@ -9,6 +9,7 @@ from app.db.session import get_db
 from app.models.audit_log import AuditLog
 from app.models.document import Document
 from app.models.organisation import Organisation
+from app.models.risk import RiskRegisterEntry
 from app.models.user import User
 from app.schemas.auth import OnboardRequest, OrgDashboardSummary, UserProfileResponse
 from app.services.audit import record_audit_log
@@ -121,6 +122,14 @@ async def get_org_summary(
         .select_from(Document)
         .where(Document.org_id == current_user.org_id)
     )
+    open_risk_count = await db.scalar(
+        select(func.count())
+        .select_from(RiskRegisterEntry)
+        .where(
+            RiskRegisterEntry.org_id == current_user.org_id,
+            RiskRegisterEntry.status.in_(("open", "in_progress")),
+        )
+    )
 
     return OrgDashboardSummary(
         org_id=organisation.id,
@@ -128,4 +137,5 @@ async def get_org_summary(
         member_count=int(member_count or 0),
         audit_event_count=int(audit_event_count or 0),
         document_count=int(document_count or 0),
+        open_risk_count=int(open_risk_count or 0),
     )
