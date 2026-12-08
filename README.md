@@ -139,7 +139,7 @@ npm run build
   - [x] 2.1 Document, chunk, and embedding (`vector(768)` + HNSW) models & Alembic migration `0002`
   - [x] 2.2 Secure PDF/DOCX/TXT upload, magic-byte validation, Supabase Storage, extraction & chunking API
   - [x] 2.3 Gemini `gemini-embedding-001` embeddings & org-scoped similarity search
-  - [ ] 2.4 Frontend Document Vault UI (`/documents`)
+  - [x] 2.4 Frontend Document Vault UI (`/documents`)
   - [ ] 2.5 Verify Phase 2 end-to-end
 - [ ] **Phase 3: AI Document Assistant**
 - [ ] **Phase 4: Risk Intelligence**

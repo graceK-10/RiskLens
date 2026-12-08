@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
-  Building2,
+  ArrowRight,
   FileText,
   History,
   Loader2,
-  LogOut,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 
+import { AppNavbar } from "@/components/AppNavbar";
 import { BackendStatusCard } from "@/components/BackendStatusCard";
 import { ApiError, fetchMyProfile, fetchOrgSummary } from "@/lib/api";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
@@ -102,53 +102,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-bold tracking-tight text-slate-900">
-                  RiskLens
-                </span>
-                {profile && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                    <Building2 className="h-3 w-3" />
-                    {profile.organisation_name}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500">
-                Governance, Risk &amp; Compliance Console
-              </p>
-            </div>
-          </div>
-
-          {profile && (
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <p className="text-xs font-medium text-slate-900">
-                  {profile.full_name || profile.email}
-                </p>
-                <p className="text-[11px] text-slate-500">{profile.email}</p>
-              </div>
-              <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
-                {profile.role}
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
+      <AppNavbar profile={profile} onSignOut={handleSignOut} />
 
       <main className="mx-auto max-w-6xl space-y-8 px-6 py-8">
         {errorMessage && (
@@ -193,9 +147,13 @@ export default function DashboardPage() {
               <p className="mt-3 text-3xl font-bold text-slate-900">
                 {summary?.document_count ?? 0}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Populated in Phase 2
-              </p>
+              <Link
+                href="/documents"
+                className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 hover:underline"
+              >
+                Open Document Vault
+                <ArrowRight className="h-3 w-3" />
+              </Link>
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -233,18 +191,27 @@ export default function DashboardPage() {
         <BackendStatusCard />
 
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-            Next Milestone: Phase 2 — Document Management
-          </h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Your authentication, RBAC role enforcement, organisation isolation,
-            and audit log foundation are active. Next, we will build secure PDF,
-            DOCX, and TXT uploads with page-level text extraction and{" "}
-            <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs">
-              pgvector
-            </code>{" "}
-            embeddings.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                Document Vault Active · Phase 2
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                Upload PDF, DOCX, and TXT policies for page-level extraction and{" "}
+                <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs">
+                  pgvector
+                </code>{" "}
+                semantic indexing.
+              </p>
+            </div>
+            <Link
+              href="/documents"
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+            >
+              Open Document Vault
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </section>
       </main>
     </div>

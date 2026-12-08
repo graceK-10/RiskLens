@@ -1,4 +1,8 @@
 import type {
+  DocumentDetail,
+  DocumentItem,
+  DocumentListResponse,
+  DocumentSearchResponse,
   HealthResponse,
   OnboardPayload,
   OrgDashboardSummary,
@@ -98,4 +102,109 @@ export async function fetchOrgSummary(
   }
 
   return (await response.json()) as OrgDashboardSummary;
+}
+
+export async function fetchDocuments(
+  accessToken: string,
+  query?: string
+): Promise<DocumentListResponse> {
+  const url = new URL(`${API_BASE_URL}/api/v1/documents`);
+  if (query && query.trim()) {
+    url.searchParams.set("q", query.trim());
+  }
+
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as DocumentListResponse;
+}
+
+export async function uploadDocument(
+  accessToken: string,
+  file: File
+): Promise<DocumentItem> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_BASE_URL}/api/v1/documents`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: formData,
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as DocumentItem;
+}
+
+export async function fetchDocumentDetail(
+  accessToken: string,
+  documentId: string
+): Promise<DocumentDetail> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/documents/${documentId}`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as DocumentDetail;
+}
+
+export async function deleteDocument(
+  accessToken: string,
+  documentId: string
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/documents/${documentId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+}
+
+export async function searchDocumentsSemantic(
+  accessToken: string,
+  query: string,
+  topK = 5
+): Promise<DocumentSearchResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/documents/search`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ query, top_k: topK }),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as DocumentSearchResponse;
 }
