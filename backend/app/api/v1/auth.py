@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import rate_limit
 from app.core.security import AuthenticatedClaims, get_current_claims, get_current_user
 from app.db.session import get_db
 from app.models.audit_log import AuditLog
@@ -21,6 +22,7 @@ router = APIRouter()
     "/onboard",
     response_model=UserProfileResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(max_requests=10, window_seconds=60, scope="auth_onboard"))],
 )
 async def onboard_user(
     payload: OnboardRequest,

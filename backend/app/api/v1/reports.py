@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.organisation import Organisation
@@ -20,7 +21,11 @@ from app.services.reporting import (
 router = APIRouter()
 
 
-@router.post("/risk-summary", response_model=RiskSummaryReportResponse)
+@router.post(
+    "/risk-summary",
+    response_model=RiskSummaryReportResponse,
+    dependencies=[Depends(rate_limit(max_requests=15, window_seconds=60, scope="report_summary"))],
+)
 async def generate_risk_summary_report(
     payload: RiskSummaryReportRequest,
     request: Request,

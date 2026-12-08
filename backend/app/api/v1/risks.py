@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.document import Document, DocumentChunk
@@ -103,6 +104,7 @@ def _to_register_response(entry: RiskRegisterEntry) -> RiskRegisterResponse:
     "/analyze/{document_id}",
     response_model=AnalyzeDocumentResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(max_requests=15, window_seconds=60, scope="risk_analyze"))],
 )
 async def analyze_document_risks(
     document_id: uuid.UUID,

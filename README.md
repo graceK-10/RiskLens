@@ -159,4 +159,8 @@ npm run build
   - [x] 5.3 AI-Assisted Risk Report generator (`POST /api/v1/reports/risk-summary`) & export
   - [x] 5.4 Frontend Risk Register (`/risks`), Reports (`/reports`), Audit Trail (`/audit`), and Dashboard Analytics UI
   - [x] 5.5 Verify Phase 5 end-to-end
-- [ ] **Phase 6: Quality & Deployment**
+- [x] **Phase 6: Quality & Deployment**
+  - [x] 6.1 Sliding-window API rate limiting & security headers middleware
+  - [x] 6.2 Security test suite (`test_security_phase6.py`: headers, rate limiting, prompt-injection framing)
+  - [x] 6.3 Production Dockerfiles (`backend/Dockerfile`, `frontend/Dockerfile`), `docker-compose.yml`, and GitHub Actions CI (`.github/workflows/ci.yml`)
+  - [x] 6.4 Final architecture & deployment guide ([docs/architecture.md](docs/architecture.md))

@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.document import Document, DocumentChunk, DocumentEmbedding
@@ -32,6 +33,7 @@ router = APIRouter()
     "",
     response_model=DocumentResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(max_requests=20, window_seconds=60, scope="document_upload"))],
 )
 async def upload_document(
     request: Request,

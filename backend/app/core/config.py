@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     gemini_embedding_dimensions: int = 768
     gemini_chat_model: str = "gemini-3.5-flash-lite"
     rag_min_similarity: float = 0.35
+    rate_limit_enabled: bool = True
 
     @property
     def cors_origins_list(self) -> list[str]:

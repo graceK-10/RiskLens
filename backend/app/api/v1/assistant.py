@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.conversation import Conversation, ConversationMessage
@@ -44,7 +45,11 @@ def _to_message_response(message: ConversationMessage) -> ConversationMessageRes
     )
 
 
-@router.post("/ask", response_model=AskQuestionResponse)
+@router.post(
+    "/ask",
+    response_model=AskQuestionResponse,
+    dependencies=[Depends(rate_limit(max_requests=30, window_seconds=60, scope="assistant_ask"))],
+)
 async def ask_assistant(
     payload: AskQuestionRequest,
     request: Request,
