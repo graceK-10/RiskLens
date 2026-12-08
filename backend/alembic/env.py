@@ -14,6 +14,7 @@ from app.models import (  # noqa: F401
     DocumentEmbedding,
     IdentifiedRisk,
     Organisation,
+    RiskMitigationAction,
     RiskRegisterEntry,
     User,
 )

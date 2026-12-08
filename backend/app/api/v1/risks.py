@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.document import Document, DocumentChunk
-from app.models.risk import IdentifiedRisk, RiskRegisterEntry
+from app.models.risk import IdentifiedRisk, RiskMitigationAction, RiskRegisterEntry
 from app.models.user import User
 from app.schemas.risk import (
     AnalyzeDocumentResponse,
@@ -17,9 +17,18 @@ from app.schemas.risk import (
     ApproveFindingResponse,
     IdentifiedRiskListResponse,
     IdentifiedRiskResponse,
+    MitigationActionCreateRequest,
+    MitigationActionListResponse,
+    MitigationActionResponse,
+    MitigationActionUpdateRequest,
     RejectFindingRequest,
+    RiskCategory,
     RiskCitationResponse,
+    RiskRegisterCreateRequest,
+    RiskRegisterListResponse,
     RiskRegisterResponse,
+    RiskRegisterUpdateRequest,
+    RiskStatus,
 )
 from app.services.audit import record_audit_log
 from app.services.risk_analyzer import RiskAnalyzerService, get_risk_analyzer_service
@@ -343,3 +352,388 @@ async def reject_finding(
     await db.refresh(finding)
 
     return _to_finding_response(finding)
+
+
+def _to_action_response(action: RiskMitigationAction) -> MitigationActionResponse:
+    return MitigationActionResponse(
+        id=action.id,
+        org_id=action.org_id,
+        risk_id=action.risk_id,
+        title=action.title,
+        description=action.description,
+        owner_id=action.owner_id,
+        due_date=action.due_date,
+        status=action.status,
+        completed_at=action.completed_at,
+        created_at=action.created_at,
+    )
+
+
+@router.get("/register", response_model=RiskRegisterListResponse)
+async def list_risk_register(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    risk_status: Annotated[RiskStatus | None, Query(alias="status")] = None,
+    category: Annotated[RiskCategory | None, Query()] = None,
+    residual_rating: Annotated[Literal["low", "medium", "high", "critical"] | None, Query()] = None,
+) -> RiskRegisterListResponse:
+    """List official risk register entries scoped strictly to the user's organisation."""
+    stmt = select(RiskRegisterEntry).where(RiskRegisterEntry.org_id == current_user.org_id)
+    if risk_status is not None:
+        stmt = stmt.where(RiskRegisterEntry.status == risk_status)
+    if category is not None:
+        stmt = stmt.where(RiskRegisterEntry.category == category)
+    if residual_rating is not None:
+        stmt = stmt.where(RiskRegisterEntry.residual_rating == residual_rating)
+
+    stmt = stmt.order_by(
+        RiskRegisterEntry.residual_score.desc(),
+        RiskRegisterEntry.created_at.desc(),
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    items = [_to_register_response(entry) for entry in rows]
+    return RiskRegisterListResponse(items=items, total=len(items))
+
+
+@router.post(
+    "/register",
+    response_model=RiskRegisterResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_risk_register_entry(
+    payload: RiskRegisterCreateRequest,
+    request: Request,
+    current_user: Annotated[User, Depends(require_roles("admin", "analyst"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> RiskRegisterResponse:
+    """Manually create an official risk register record with deterministic scoring."""
+    if payload.document_id is not None:
+        doc = (
+            await db.execute(
+                select(Document).where(
+                    Document.id == payload.document_id,
+                    Document.org_id == current_user.org_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if doc is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Linked document not found.",
+            )
+
+    scores = calculate_risk_scores(
+        likelihood=payload.likelihood,
+        impact=payload.impact,
+        control_effectiveness=payload.control_effectiveness,
+    )
+
+    entry = RiskRegisterEntry(
+        org_id=current_user.org_id,
+        document_id=payload.document_id,
+        title=payload.title.strip(),
+        description=payload.description.strip(),
+        category=payload.category,
+        likelihood=scores.likelihood,
+        impact=scores.impact,
+        inherent_score=scores.inherent_score,
+        inherent_rating=scores.inherent_rating,
+        existing_controls=(
+            payload.existing_controls.strip() if payload.existing_controls else None
+        ),
+        control_effectiveness=scores.control_effectiveness,
+        residual_score=scores.residual_score,
+        residual_rating=scores.residual_rating,
+        recommended_mitigation=(
+            payload.recommended_mitigation.strip()
+            if payload.recommended_mitigation
+            else None
+        ),
+        citations=[],
+        status="open",
+        owner_id=current_user.id,
+        approved_by=current_user.id,
+    )
+    db.add(entry)
+    await db.flush()
+
+    client_ip = request.client.host if request.client else None
+    await record_audit_log(
+        db,
+        org_id=current_user.org_id,
+        actor_id=current_user.id,
+        action="risk.created",
+        resource_type="risk_register",
+        resource_id=str(entry.id),
+        details={
+            "title": entry.title,
+            "inherent_score": scores.inherent_score,
+            "residual_score": scores.residual_score,
+        },
+        ip_address=client_ip,
+    )
+    await db.commit()
+    await db.refresh(entry)
+    return _to_register_response(entry)
+
+
+@router.patch("/register/{risk_id}", response_model=RiskRegisterResponse)
+async def update_risk_register_entry(
+    risk_id: uuid.UUID,
+    payload: RiskRegisterUpdateRequest,
+    request: Request,
+    current_user: Annotated[User, Depends(require_roles("admin", "analyst"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> RiskRegisterResponse:
+    """Update a risk register record and deterministically recompute scores."""
+    entry = (
+        await db.execute(
+            select(RiskRegisterEntry).where(
+                RiskRegisterEntry.id == risk_id,
+                RiskRegisterEntry.org_id == current_user.org_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Risk register entry not found.",
+        )
+
+    if payload.title is not None:
+        entry.title = payload.title.strip()
+    if payload.description is not None:
+        entry.description = payload.description.strip()
+    if payload.category is not None:
+        entry.category = payload.category
+    if payload.existing_controls is not None:
+        entry.existing_controls = payload.existing_controls.strip() or None
+    if payload.recommended_mitigation is not None:
+        entry.recommended_mitigation = payload.recommended_mitigation.strip() or None
+    if payload.status is not None:
+        entry.status = payload.status
+
+    new_likelihood = payload.likelihood if payload.likelihood is not None else entry.likelihood
+    new_impact = payload.impact if payload.impact is not None else entry.impact
+    new_eff = (
+        payload.control_effectiveness
+        if payload.control_effectiveness is not None
+        else entry.control_effectiveness
+    )
+    scores = calculate_risk_scores(
+        likelihood=new_likelihood,
+        impact=new_impact,
+        control_effectiveness=new_eff,
+    )
+    entry.likelihood = scores.likelihood
+    entry.impact = scores.impact
+    entry.inherent_score = scores.inherent_score
+    entry.inherent_rating = scores.inherent_rating
+    entry.control_effectiveness = scores.control_effectiveness
+    entry.residual_score = scores.residual_score
+    entry.residual_rating = scores.residual_rating
+    entry.updated_at = datetime.now(UTC)
+
+    client_ip = request.client.host if request.client else None
+    await record_audit_log(
+        db,
+        org_id=current_user.org_id,
+        actor_id=current_user.id,
+        action="risk.updated",
+        resource_type="risk_register",
+        resource_id=str(entry.id),
+        details={
+            "status": entry.status,
+            "inherent_score": scores.inherent_score,
+            "residual_score": scores.residual_score,
+            "residual_rating": scores.residual_rating,
+        },
+        ip_address=client_ip,
+    )
+    await db.commit()
+    await db.refresh(entry)
+    return _to_register_response(entry)
+
+
+@router.get("/register/{risk_id}/actions", response_model=MitigationActionListResponse)
+async def list_mitigation_actions(
+    risk_id: uuid.UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MitigationActionListResponse:
+    """List mitigation actions for a specific risk in the user's organisation."""
+    entry = (
+        await db.execute(
+            select(RiskRegisterEntry).where(
+                RiskRegisterEntry.id == risk_id,
+                RiskRegisterEntry.org_id == current_user.org_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Risk register entry not found.",
+        )
+
+    rows = (
+        await db.execute(
+            select(RiskMitigationAction)
+            .where(
+                RiskMitigationAction.risk_id == risk_id,
+                RiskMitigationAction.org_id == current_user.org_id,
+            )
+            .order_by(RiskMitigationAction.created_at.asc())
+        )
+    ).scalars().all()
+    items = [_to_action_response(action) for action in rows]
+    return MitigationActionListResponse(items=items, total=len(items))
+
+
+@router.post(
+    "/register/{risk_id}/actions",
+    response_model=MitigationActionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_mitigation_action(
+    risk_id: uuid.UUID,
+    payload: MitigationActionCreateRequest,
+    request: Request,
+    current_user: Annotated[User, Depends(require_roles("admin", "analyst"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MitigationActionResponse:
+    """Create a mitigation action under a risk register entry."""
+    entry = (
+        await db.execute(
+            select(RiskRegisterEntry).where(
+                RiskRegisterEntry.id == risk_id,
+                RiskRegisterEntry.org_id == current_user.org_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Risk register entry not found.",
+        )
+
+    action = RiskMitigationAction(
+        org_id=current_user.org_id,
+        risk_id=risk_id,
+        title=payload.title.strip(),
+        description=payload.description.strip() if payload.description else None,
+        owner_id=current_user.id,
+        due_date=payload.due_date,
+        status="todo",
+    )
+    db.add(action)
+    await db.flush()
+
+    client_ip = request.client.host if request.client else None
+    await record_audit_log(
+        db,
+        org_id=current_user.org_id,
+        actor_id=current_user.id,
+        action="mitigation.created",
+        resource_type="risk_mitigation_action",
+        resource_id=str(action.id),
+        details={"risk_id": str(risk_id), "title": action.title},
+        ip_address=client_ip,
+    )
+    await db.commit()
+    await db.refresh(action)
+    return _to_action_response(action)
+
+
+@router.patch("/register/{risk_id}/actions/{action_id}", response_model=MitigationActionResponse)
+async def update_mitigation_action(
+    risk_id: uuid.UUID,
+    action_id: uuid.UUID,
+    payload: MitigationActionUpdateRequest,
+    request: Request,
+    current_user: Annotated[User, Depends(require_roles("admin", "analyst"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> MitigationActionResponse:
+    """Update a mitigation action and track completion timestamp."""
+    action = (
+        await db.execute(
+            select(RiskMitigationAction).where(
+                RiskMitigationAction.id == action_id,
+                RiskMitigationAction.risk_id == risk_id,
+                RiskMitigationAction.org_id == current_user.org_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if action is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Mitigation action not found.",
+        )
+
+    if payload.title is not None:
+        action.title = payload.title.strip()
+    if payload.description is not None:
+        action.description = payload.description.strip() or None
+    if payload.due_date is not None:
+        action.due_date = payload.due_date
+    if payload.status is not None:
+        action.status = payload.status
+        action.completed_at = datetime.now(UTC) if payload.status == "done" else None
+
+    client_ip = request.client.host if request.client else None
+    await record_audit_log(
+        db,
+        org_id=current_user.org_id,
+        actor_id=current_user.id,
+        action="mitigation.updated",
+        resource_type="risk_mitigation_action",
+        resource_id=str(action.id),
+        details={"risk_id": str(risk_id), "status": action.status},
+        ip_address=client_ip,
+    )
+    await db.commit()
+    await db.refresh(action)
+    return _to_action_response(action)
+
+
+@router.delete(
+    "/register/{risk_id}/actions/{action_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_mitigation_action(
+    risk_id: uuid.UUID,
+    action_id: uuid.UUID,
+    request: Request,
+    current_user: Annotated[User, Depends(require_roles("admin", "analyst"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Delete a mitigation action from a risk register entry."""
+    action = (
+        await db.execute(
+            select(RiskMitigationAction).where(
+                RiskMitigationAction.id == action_id,
+                RiskMitigationAction.risk_id == risk_id,
+                RiskMitigationAction.org_id == current_user.org_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if action is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Mitigation action not found.",
+        )
+
+    title = action.title
+    await db.delete(action)
+    client_ip = request.client.host if request.client else None
+    await record_audit_log(
+        db,
+        org_id=current_user.org_id,
+        actor_id=current_user.id,
+        action="mitigation.deleted",
+        resource_type="risk_mitigation_action",
+        resource_id=str(action_id),
+        details={"risk_id": str(risk_id), "title": title},
+        ip_address=client_ip,
+    )
+    await db.commit()
