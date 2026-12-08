@@ -1,9 +1,23 @@
 from app.db.base import Base
-from app.models import AuditLog, Organisation, User  # noqa: F401
+from app.models import (  # noqa: F401
+    AuditLog,
+    Document,
+    DocumentChunk,
+    DocumentEmbedding,
+    Organisation,
+    User,
+)
 
 
 def test_core_tables_registered_in_metadata() -> None:
-    expected_tables = {"organisations", "users", "audit_logs"}
+    expected_tables = {
+        "organisations",
+        "users",
+        "audit_logs",
+        "documents",
+        "document_chunks",
+        "document_embeddings",
+    }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
 
 
@@ -19,3 +33,18 @@ def test_audit_logs_table_has_org_and_actor_fks() -> None:
     audit_table = Base.metadata.tables["audit_logs"]
     fk_targets = {fk.column.table.name for fk in audit_table.foreign_keys}
     assert {"organisations", "users"}.issubset(fk_targets)
+
+
+def test_document_tables_have_expected_fks() -> None:
+    docs_fks = {fk.column.table.name for fk in Base.metadata.tables["documents"].foreign_keys}
+    assert {"organisations", "users"}.issubset(docs_fks)
+
+    chunks_fks = {
+        fk.column.table.name for fk in Base.metadata.tables["document_chunks"].foreign_keys
+    }
+    assert {"organisations", "documents"}.issubset(chunks_fks)
+
+    emb_fks = {
+        fk.column.table.name for fk in Base.metadata.tables["document_embeddings"].foreign_keys
+    }
+    assert {"organisations", "document_chunks"}.issubset(emb_fks)

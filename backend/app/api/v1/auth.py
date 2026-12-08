@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import AuthenticatedClaims, get_current_claims, get_current_user
 from app.db.session import get_db
 from app.models.audit_log import AuditLog
+from app.models.document import Document
 from app.models.organisation import Organisation
 from app.models.user import User
 from app.schemas.auth import OnboardRequest, OrgDashboardSummary, UserProfileResponse
@@ -115,10 +116,16 @@ async def get_org_summary(
         .select_from(AuditLog)
         .where(AuditLog.org_id == current_user.org_id)
     )
+    document_count = await db.scalar(
+        select(func.count())
+        .select_from(Document)
+        .where(Document.org_id == current_user.org_id)
+    )
 
     return OrgDashboardSummary(
         org_id=organisation.id,
         organisation_name=organisation.name,
         member_count=int(member_count or 0),
         audit_event_count=int(audit_event_count or 0),
+        document_count=int(document_count or 0),
     )

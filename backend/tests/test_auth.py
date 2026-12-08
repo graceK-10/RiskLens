@@ -98,6 +98,8 @@ class _InMemorySession:
             return sum(1 for u in self.users.values() if u.org_id == org_id)
         if "FROM audit_logs" in sql:
             return sum(1 for log in self.audit_logs if log.org_id == org_id)
+        if "FROM documents" in sql:
+            return 0
         raise NotImplementedError(f"Unexpected scalar query in stub: {sql}")
 
 

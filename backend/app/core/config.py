@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_service_role_key: str | None = None
     supabase_jwt_secret: str | None = None
+    supabase_storage_bucket: str = "documents"
+    max_upload_size_bytes: int = 10 * 1024 * 1024
 
     @property
     def cors_origins_list(self) -> list[str]:
