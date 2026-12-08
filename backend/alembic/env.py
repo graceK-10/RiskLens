@@ -12,7 +12,9 @@ from app.models import (  # noqa: F401
     Document,
     DocumentChunk,
     DocumentEmbedding,
+    IdentifiedRisk,
     Organisation,
+    RiskRegisterEntry,
     User,
 )
 

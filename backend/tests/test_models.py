@@ -6,7 +6,9 @@ from app.models import (  # noqa: F401
     Document,
     DocumentChunk,
     DocumentEmbedding,
+    IdentifiedRisk,
     Organisation,
+    RiskRegisterEntry,
     User,
 )
 
@@ -21,6 +23,8 @@ def test_core_tables_registered_in_metadata() -> None:
         "document_embeddings",
         "conversations",
         "conversation_messages",
+        "identified_risks",
+        "risk_register",
     }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
 
@@ -62,3 +66,13 @@ def test_document_tables_have_expected_fks() -> None:
         fk.column.table.name for fk in Base.metadata.tables["conversation_messages"].foreign_keys
     }
     assert {"organisations", "conversations"}.issubset(msg_fks)
+
+    identified_fks = {
+        fk.column.table.name for fk in Base.metadata.tables["identified_risks"].foreign_keys
+    }
+    assert {"organisations", "documents", "users"}.issubset(identified_fks)
+
+    register_fks = {
+        fk.column.table.name for fk in Base.metadata.tables["risk_register"].foreign_keys
+    }
+    assert {"organisations", "identified_risks", "documents", "users"}.issubset(register_fks)
