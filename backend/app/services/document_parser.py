@@ -234,6 +234,7 @@ def _split_text_with_overlap(text: str, max_chars: int, overlap_chars: int) -> l
         if end < text_len:
             boundary = max(
                 text.rfind("\n\n", start + step_floor // 2, end),
+                text.rfind("\n", start + step_floor // 2, end),
                 text.rfind(". ", start + step_floor // 2, end),
                 text.rfind(" ", start + step_floor // 2, end),
             )
@@ -246,8 +247,19 @@ def _split_text_with_overlap(text: str, max_chars: int, overlap_chars: int) -> l
 
         if end >= text_len:
             break
-        next_start = max(start + 1, end - overlap_chars)
-        start = next_start
+
+        raw_next = max(start + 1, end - overlap_chars)
+        if raw_next < end and not text[raw_next - 1].isspace():
+            ws_pos = raw_next
+            while ws_pos < end and not text[ws_pos].isspace():
+                ws_pos += 1
+            while ws_pos < end and text[ws_pos].isspace():
+                ws_pos += 1
+            if ws_pos < end:
+                raw_next = ws_pos
+        while raw_next < text_len and text[raw_next].isspace():
+            raw_next += 1
+        start = raw_next if raw_next > start else end
 
     return chunks
 

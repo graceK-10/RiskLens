@@ -16,6 +16,7 @@ from app.models.audit_log import AuditLog
 from app.models.document import Document, DocumentChunk, DocumentEmbedding
 from app.models.organisation import Organisation
 from app.models.user import User
+from app.services.document_parser import ExtractedSegment, chunk_segments
 from app.services.embeddings import get_embedding_service
 from app.services.retrieval import RetrievedChunk
 from app.services.storage import get_storage_service
@@ -453,3 +454,18 @@ def test_semantic_search_requires_auth_and_returns_org_scoped_citations(monkeypa
     finally:
         app.dependency_overrides.clear()
         get_settings.cache_clear()
+
+
+def test_chunk_segments_never_splits_words_at_boundaries() -> None:
+    sentence = (
+        "Multi-factor authentication is required for remote access, privileged accounts, "
+        "and systems containing sensitive or business-critical information. "
+    )
+    long_text = sentence * 12
+    chunks = chunk_segments([ExtractedSegment(text=long_text, page_number=1)], max_chars=250, overlap_chars=50)
+    assert len(chunks) > 2
+    for chunk in chunks:
+        first_word = chunk.content.split()[0]
+        last_word = chunk.content.split()[-1]
+        assert first_word in long_text.split()
+        assert last_word in long_text.split()
