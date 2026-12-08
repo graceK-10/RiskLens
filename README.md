@@ -135,12 +135,12 @@ npm run build
   - [x] 1.4 Configure Supabase PostgreSQL, Alembic migrations, and core tables
   - [x] 1.5 Implement Supabase Auth, FastAPI JWT verification + RBAC, and Dashboard shell
   - [x] 1.6 Verify Phase 1 auth, invalid token rejection, and org isolation
-- [ ] **Phase 2: Document Management**
+- [x] **Phase 2: Document Management**
   - [x] 2.1 Document, chunk, and embedding (`vector(768)` + HNSW) models & Alembic migration `0002`
   - [x] 2.2 Secure PDF/DOCX/TXT upload, magic-byte validation, Supabase Storage, extraction & chunking API
   - [x] 2.3 Gemini `gemini-embedding-001` embeddings & org-scoped similarity search
   - [x] 2.4 Frontend Document Vault UI (`/documents`)
-  - [ ] 2.5 Verify Phase 2 end-to-end
+  - [x] 2.5 Verify Phase 2 end-to-end
 - [ ] **Phase 3: AI Document Assistant**
 - [ ] **Phase 4: Risk Intelligence**
 - [ ] **Phase 5: Risk Management & Reporting**
