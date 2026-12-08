@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     supabase_storage_bucket: str = "documents"
     max_upload_size_bytes: int = 10 * 1024 * 1024
 
+    # Google Gemini AI (Step 2.3+)
+    gemini_api_key: str | None = None
+    gemini_embedding_model: str = "gemini-embedding-001"
+    gemini_embedding_dimensions: int = 768
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Return configured CORS origins as a cleaned list of strings."""

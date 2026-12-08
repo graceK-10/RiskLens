@@ -13,9 +13,11 @@ from app.core.config import get_settings
 from app.db.session import get_db
 from app.main import app
 from app.models.audit_log import AuditLog
-from app.models.document import Document, DocumentChunk
+from app.models.document import Document, DocumentChunk, DocumentEmbedding
 from app.models.organisation import Organisation
 from app.models.user import User
+from app.services.embeddings import get_embedding_service
+from app.services.retrieval import RetrievedChunk
 from app.services.storage import get_storage_service
 
 TEST_JWT_SECRET = "test-secret-key-with-at-least-32-bytes-length"
@@ -67,6 +69,17 @@ class _FakeStorage:
         self.objects.pop(storage_path, None)
 
 
+class _FakeEmbeddingService:
+    model_name = "gemini-embedding-001"
+    dimensions = 768
+
+    async def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[0.01 * (idx + 1)] * 768 for idx, _ in enumerate(texts)]
+
+    async def embed_query(self, query: str) -> list[float]:
+        return [0.05] * 768
+
+
 class _FakeResult:
     def __init__(self, rows: list[object]) -> None:
         self._rows = rows
@@ -86,6 +99,7 @@ class _InMemoryDocumentSession:
         self.users: dict[uuid.UUID, User] = {}
         self.documents: dict[uuid.UUID, Document] = {}
         self.chunks: list[DocumentChunk] = []
+        self.embeddings: list[DocumentEmbedding] = []
         self.audit_logs: list[AuditLog] = []
         self.pending: list[object] = []
 
@@ -105,6 +119,10 @@ class _InMemoryDocumentSession:
                 if obj.id is None:
                     obj.id = uuid.uuid4()
                 self.chunks.append(obj)
+            elif isinstance(obj, DocumentEmbedding):
+                if obj.id is None:
+                    obj.id = uuid.uuid4()
+                self.embeddings.append(obj)
             elif isinstance(obj, AuditLog):
                 if obj.id is None:
                     obj.id = uuid.uuid4()
@@ -190,6 +208,7 @@ def _setup_env(
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_storage_service] = lambda: storage
+    app.dependency_overrides[get_embedding_service] = lambda: _FakeEmbeddingService()
     return analyst_a, viewer_a, admin_b
 
 
@@ -296,6 +315,9 @@ def test_upload_pdf_docx_txt_and_retain_citations(monkeypatch) -> None:
         assert txt_resp.status_code == 201
         assert len(session.audit_logs) == 3
         assert all(log.action == "document.uploaded" for log in session.audit_logs)
+        assert len(session.embeddings) == len(session.chunks)
+        assert all(len(emb.embedding) == 768 for emb in session.embeddings)
+        assert all(emb.org_id == analyst_a.org_id for emb in session.embeddings)
     finally:
         app.dependency_overrides.clear()
         get_settings.cache_clear()
@@ -373,6 +395,61 @@ def test_rbac_and_cross_org_isolation(monkeypatch) -> None:
         assert del_resp.status_code == 204
         assert len(storage.objects) == 0
         assert session.audit_logs[-1].action == "document.deleted"
+    finally:
+        app.dependency_overrides.clear()
+        get_settings.cache_clear()
+
+
+def test_semantic_search_requires_auth_and_returns_org_scoped_citations(monkeypatch) -> None:
+    session = _InMemoryDocumentSession()
+    storage = _FakeStorage()
+    analyst_a, _, _ = _setup_env(monkeypatch, session, storage)
+    captured_org_ids: list[uuid.UUID] = []
+
+    async def fake_search_similar_chunks(
+        db: object,
+        *,
+        org_id: uuid.UUID,
+        query_embedding: list[float],
+        top_k: int = 5,
+        document_ids: list[uuid.UUID] | None = None,
+    ) -> list[RetrievedChunk]:
+        captured_org_ids.append(org_id)
+        assert len(query_embedding) == 768
+        assert top_k == 3
+        return [
+            RetrievedChunk(
+                chunk_id=uuid.uuid4(),
+                document_id=uuid.uuid4(),
+                filename="access_policy.pdf",
+                chunk_index=0,
+                page_number=2,
+                section_heading=None,
+                content="MFA is mandatory for all privileged accounts.",
+                similarity=0.9123,
+            )
+        ]
+
+    monkeypatch.setattr("app.api.v1.documents.search_similar_chunks", fake_search_similar_chunks)
+    try:
+        client = TestClient(app)
+        unauth = client.post("/api/v1/documents/search", json={"query": "MFA requirements"})
+        assert unauth.status_code == 401
+
+        token = _make_token(sub=analyst_a.id, email=analyst_a.email)
+        resp = client.post(
+            "/api/v1/documents/search",
+            json={"query": "MFA requirements", "top_k": 3},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["query"] == "MFA requirements"
+        assert len(body["results"]) == 1
+        assert body["results"][0]["filename"] == "access_policy.pdf"
+        assert body["results"][0]["page_number"] == 2
+        assert body["results"][0]["similarity"] == 0.9123
+        assert captured_org_ids == [analyst_a.org_id]
     finally:
         app.dependency_overrides.clear()
         get_settings.cache_clear()

@@ -8,16 +8,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.security import get_current_user, require_roles
 from app.db.session import get_db
-from app.models.document import Document, DocumentChunk
+from app.models.document import Document, DocumentChunk, DocumentEmbedding
 from app.models.user import User
 from app.schemas.document import (
     DocumentChunkResponse,
     DocumentDetailResponse,
     DocumentListResponse,
     DocumentResponse,
+    DocumentSearchRequest,
+    DocumentSearchResponse,
+    RetrievedChunkResponse,
 )
 from app.services.audit import record_audit_log
 from app.services.document_parser import chunk_segments, extract_segments, validate_and_detect_file
+from app.services.embeddings import EmbeddingService, get_embedding_service
+from app.services.retrieval import search_similar_chunks
 from app.services.storage import SupabaseStorageService, get_storage_service
 
 router = APIRouter()
@@ -34,8 +39,9 @@ async def upload_document(
     current_user: Annotated[User, Depends(require_roles("admin", "analyst"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     storage: Annotated[SupabaseStorageService, Depends(get_storage_service)],
+    embeddings: Annotated[EmbeddingService, Depends(get_embedding_service)],
 ) -> DocumentResponse:
-    """Validate, store, parse, and chunk a PDF, DOCX, or TXT document."""
+    """Validate, store, parse, chunk, and embed a PDF, DOCX, or TXT document."""
     settings = get_settings()
     raw_bytes = await file.read()
 
@@ -46,6 +52,7 @@ async def upload_document(
     )
     segments, page_count = extract_segments(raw_bytes, validated.file_type)
     chunks = chunk_segments(segments)
+    vectors = await embeddings.embed_documents([chunk.content for chunk in chunks])
 
     doc_id = uuid.uuid4()
     storage_path = f"{current_user.org_id}/{doc_id}.{validated.file_type}"
@@ -71,16 +78,29 @@ async def upload_document(
     db.add(document)
     await db.flush()
 
+    chunk_models: list[DocumentChunk] = []
     for chunk in chunks:
+        chunk_model = DocumentChunk(
+            org_id=current_user.org_id,
+            document_id=document.id,
+            chunk_index=chunk.chunk_index,
+            page_number=chunk.page_number,
+            section_heading=chunk.section_heading,
+            content=chunk.content,
+            char_count=chunk.char_count,
+        )
+        db.add(chunk_model)
+        chunk_models.append(chunk_model)
+
+    await db.flush()
+
+    for chunk_model, vector in zip(chunk_models, vectors, strict=True):
         db.add(
-            DocumentChunk(
+            DocumentEmbedding(
                 org_id=current_user.org_id,
-                document_id=document.id,
-                chunk_index=chunk.chunk_index,
-                page_number=chunk.page_number,
-                section_heading=chunk.section_heading,
-                content=chunk.content,
-                char_count=chunk.char_count,
+                chunk_id=chunk_model.id,
+                model_name=embeddings.model_name,
+                embedding=vector,
             )
         )
 
@@ -98,6 +118,8 @@ async def upload_document(
             "file_size_bytes": document.file_size_bytes,
             "page_count": page_count,
             "chunk_count": len(chunks),
+            "embedding_model": embeddings.model_name,
+            "embedding_count": len(vectors),
         },
         ip_address=client_ip,
     )
@@ -171,6 +193,40 @@ async def list_documents(
         for doc, chunk_count in rows
     ]
     return DocumentListResponse(items=items, total=len(items))
+
+
+@router.post("/search", response_model=DocumentSearchResponse)
+async def search_documents(
+    payload: DocumentSearchRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    embeddings: Annotated[EmbeddingService, Depends(get_embedding_service)],
+) -> DocumentSearchResponse:
+    """Run pgvector semantic similarity search scoped strictly to the user's organisation."""
+    query_vector = await embeddings.embed_query(payload.query)
+    matches = await search_similar_chunks(
+        db,
+        org_id=current_user.org_id,
+        query_embedding=query_vector,
+        top_k=payload.top_k,
+        document_ids=payload.document_ids,
+    )
+    return DocumentSearchResponse(
+        query=payload.query,
+        results=[
+            RetrievedChunkResponse(
+                chunk_id=match.chunk_id,
+                document_id=match.document_id,
+                filename=match.filename,
+                chunk_index=match.chunk_index,
+                page_number=match.page_number,
+                section_heading=match.section_heading,
+                content=match.content,
+                similarity=match.similarity,
+            )
+            for match in matches
+        ],
+    )
 
 
 @router.get("/{document_id}", response_model=DocumentDetailResponse)

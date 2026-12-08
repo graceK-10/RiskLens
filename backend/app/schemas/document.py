@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class DocumentResponse(BaseModel):
@@ -42,3 +42,31 @@ class DocumentListResponse(BaseModel):
 
     items: list[DocumentResponse]
     total: int
+
+
+class DocumentSearchRequest(BaseModel):
+    """Semantic similarity search query scoped to the user's organisation."""
+
+    query: str = Field(min_length=2, max_length=1000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    document_ids: list[UUID] | None = None
+
+
+class RetrievedChunkResponse(BaseModel):
+    """Matched chunk returned from pgvector cosine similarity search."""
+
+    chunk_id: UUID
+    document_id: UUID
+    filename: str
+    chunk_index: int
+    page_number: int | None
+    section_heading: str | None
+    content: str
+    similarity: float
+
+
+class DocumentSearchResponse(BaseModel):
+    """Semantic search response payload."""
+
+    query: str
+    results: list[RetrievedChunkResponse]
