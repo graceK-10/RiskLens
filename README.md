@@ -144,7 +144,7 @@ npm run build
 - [ ] **Phase 3: AI Document Assistant**
   - [x] 3.1 Conversation & message models (`conversations`, `conversation_messages`) and Alembic migration `0003`
   - [x] 3.2 Grounded Gemini RAG service (`gemini-2.5-flash` structured JSON, prompt-injection framing, verified citations)
-  - [ ] 3.3 Assistant API (`/api/v1/assistant/ask`, `/conversations`) & security tests
+  - [x] 3.3 Assistant API (`/api/v1/assistant/ask`, `/conversations`) & security tests
   - [ ] 3.4 Frontend AI Document Assistant UI (`/assistant`)
   - [ ] 3.5 Verify Phase 3 end-to-end
 - [ ] **Phase 4: Risk Intelligence**
