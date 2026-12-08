@@ -1,6 +1,6 @@
 """Add compliance framework mapping columns to risk tables.
 
-Revision ID: 0006_compliance_framework_mapping
+Revision ID: 0006_framework_mapping
 Revises: 0005_phase5_mitigation_actions
 Create Date: 2026-12-08
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0006_compliance_framework_mapping"
+revision: str = "0006_framework_mapping"
 down_revision: str | Sequence[str] | None = "0005_phase5_mitigation_actions"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
