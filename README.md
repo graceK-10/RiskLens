@@ -128,13 +128,13 @@ npm run build
 
 ## Development Roadmap
 
-- [ ] **Phase 1: Foundation**
+- [x] **Phase 1: Foundation**
   - [x] 1.1 Initialize Git repository, `.gitignore`, `README.md`, and project structure
   - [x] 1.2 Scaffold FastAPI backend (`/api/v1/health`, config, CORS, Pytest, Ruff)
   - [x] 1.3 Scaffold Next.js + TypeScript + Tailwind frontend and connect to FastAPI
   - [x] 1.4 Configure Supabase PostgreSQL, Alembic migrations, and core tables
   - [x] 1.5 Implement Supabase Auth, FastAPI JWT verification + RBAC, and Dashboard shell
-  - [ ] 1.6 Verify Phase 1 auth, invalid token rejection, and org isolation
+  - [x] 1.6 Verify Phase 1 auth, invalid token rejection, and org isolation
 - [ ] **Phase 2: Document Management**
 - [ ] **Phase 3: AI Document Assistant**
 - [ ] **Phase 4: Risk Intelligence**
