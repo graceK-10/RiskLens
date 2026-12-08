@@ -157,6 +157,6 @@ npm run build
   - [x] 5.1 `RiskMitigationAction` model (`risk_mitigation_actions`) & Alembic migration `0005` (with RLS)
   - [x] 5.2 Risk Register CRUD, Mitigation Actions, Dashboard Analytics (`/api/v1/analytics/dashboard`), and Audit Trail (`/api/v1/audit`) APIs
   - [x] 5.3 AI-Assisted Risk Report generator (`POST /api/v1/reports/risk-summary`) & export
-  - [ ] 5.4 Frontend Risk Register (`/risks`), Reports (`/reports`), Audit Trail (`/audit`), and Dashboard Analytics UI
+  - [x] 5.4 Frontend Risk Register (`/risks`), Reports (`/reports`), Audit Trail (`/audit`), and Dashboard Analytics UI
   - [ ] 5.5 Verify Phase 5 end-to-end
 - [ ] **Phase 6: Quality & Deployment**

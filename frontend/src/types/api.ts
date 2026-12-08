@@ -219,3 +219,121 @@ export interface ApproveFindingResponse {
   finding: IdentifiedRiskItem;
   risk_entry: RiskRegisterItem;
 }
+
+export interface RiskRegisterListResponse {
+  items: RiskRegisterItem[];
+  total: number;
+}
+
+export interface RiskRegisterCreatePayload {
+  title: string;
+  description: string;
+  category: string;
+  likelihood: number;
+  impact: number;
+  existing_controls?: string;
+  control_effectiveness: number;
+  recommended_mitigation?: string;
+  document_id?: string;
+}
+
+export interface RiskRegisterUpdatePayload {
+  title?: string;
+  description?: string;
+  category?: string;
+  likelihood?: number;
+  impact?: number;
+  existing_controls?: string;
+  control_effectiveness?: number;
+  recommended_mitigation?: string;
+  status?: string;
+}
+
+export interface MitigationActionItem {
+  id: string;
+  org_id: string;
+  risk_id: string;
+  title: string;
+  description: string | null;
+  owner_id: string | null;
+  due_date: string | null;
+  status: "todo" | "in_progress" | "done" | string;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface MitigationActionListResponse {
+  items: MitigationActionItem[];
+  total: number;
+}
+
+export interface MitigationActionCreatePayload {
+  title: string;
+  description?: string;
+  due_date?: string;
+}
+
+export interface MitigationActionUpdatePayload {
+  title?: string;
+  description?: string;
+  due_date?: string;
+  status?: "todo" | "in_progress" | "done";
+}
+
+export interface SeverityBreakdown {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+}
+
+export interface DashboardAnalytics {
+  org_id: string;
+  organisation_name: string;
+  total_risks: number;
+  open_risks: number;
+  pending_reviews: number;
+  document_count: number;
+  member_count: number;
+  open_mitigation_actions: number;
+  overdue_mitigation_actions: number;
+  audit_event_count: number;
+  severity_breakdown: SeverityBreakdown;
+}
+
+export interface AuditLogItem {
+  id: string;
+  org_id: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  details: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogItem[];
+  total: number;
+}
+
+export interface ReportCitationReference {
+  filename: string;
+  page_number: number | null;
+  section_heading: string | null;
+}
+
+export interface RiskSummaryReport {
+  organisation_name: string;
+  generated_at: string;
+  total_risks_included: number;
+  open_actions_count: number;
+  executive_summary: string;
+  key_findings: string[];
+  priority_recommendations: string[];
+  outstanding_actions_summary: string;
+  references: ReportCitationReference[];
+  markdown_report: string;
+}

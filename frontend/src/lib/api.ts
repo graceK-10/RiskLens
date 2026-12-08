@@ -4,8 +4,10 @@ import type {
   ApproveFindingResponse,
   AskQuestionPayload,
   AskQuestionResponse,
+  AuditLogListResponse,
   ConversationDetail,
   ConversationListResponse,
+  DashboardAnalytics,
   DocumentDetail,
   DocumentItem,
   DocumentListResponse,
@@ -13,8 +15,17 @@ import type {
   HealthResponse,
   IdentifiedRiskItem,
   IdentifiedRiskListResponse,
+  MitigationActionCreatePayload,
+  MitigationActionItem,
+  MitigationActionListResponse,
+  MitigationActionUpdatePayload,
   OnboardPayload,
   OrgDashboardSummary,
+  RiskRegisterCreatePayload,
+  RiskRegisterItem,
+  RiskRegisterListResponse,
+  RiskRegisterUpdatePayload,
+  RiskSummaryReport,
   UserProfile,
 } from "@/types/api";
 
@@ -393,4 +404,223 @@ export async function rejectRiskFinding(
   }
 
   return (await response.json()) as IdentifiedRiskItem;
+}
+
+export async function fetchRiskRegister(
+  accessToken: string,
+  filters?: { status?: string; category?: string; residual_rating?: string }
+): Promise<RiskRegisterListResponse> {
+  const url = new URL(`${API_BASE_URL}/api/v1/risks/register`);
+  if (filters?.status) url.searchParams.set("status", filters.status);
+  if (filters?.category) url.searchParams.set("category", filters.category);
+  if (filters?.residual_rating) {
+    url.searchParams.set("residual_rating", filters.residual_rating);
+  }
+
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as RiskRegisterListResponse;
+}
+
+export async function createRiskRegisterEntry(
+  accessToken: string,
+  payload: RiskRegisterCreatePayload
+): Promise<RiskRegisterItem> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/risks/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as RiskRegisterItem;
+}
+
+export async function updateRiskRegisterEntry(
+  accessToken: string,
+  riskId: string,
+  payload: RiskRegisterUpdatePayload
+): Promise<RiskRegisterItem> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/risks/register/${riskId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    }
+  );
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as RiskRegisterItem;
+}
+
+export async function fetchMitigationActions(
+  accessToken: string,
+  riskId: string
+): Promise<MitigationActionListResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/risks/register/${riskId}/actions`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    }
+  );
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as MitigationActionListResponse;
+}
+
+export async function createMitigationAction(
+  accessToken: string,
+  riskId: string,
+  payload: MitigationActionCreatePayload
+): Promise<MitigationActionItem> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/risks/register/${riskId}/actions`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    }
+  );
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as MitigationActionItem;
+}
+
+export async function updateMitigationAction(
+  accessToken: string,
+  riskId: string,
+  actionId: string,
+  payload: MitigationActionUpdatePayload
+): Promise<MitigationActionItem> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/risks/register/${riskId}/actions/${actionId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    }
+  );
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as MitigationActionItem;
+}
+
+export async function deleteMitigationAction(
+  accessToken: string,
+  riskId: string,
+  actionId: string
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/risks/register/${riskId}/actions/${actionId}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    }
+  );
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+}
+
+export async function fetchDashboardAnalytics(
+  accessToken: string
+): Promise<DashboardAnalytics> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/analytics/dashboard`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as DashboardAnalytics;
+}
+
+export async function fetchAuditLogs(
+  accessToken: string,
+  filters?: { action?: string; resource_type?: string; limit?: number }
+): Promise<AuditLogListResponse> {
+  const url = new URL(`${API_BASE_URL}/api/v1/audit`);
+  if (filters?.action) url.searchParams.set("action", filters.action);
+  if (filters?.resource_type) {
+    url.searchParams.set("resource_type", filters.resource_type);
+  }
+  if (filters?.limit) url.searchParams.set("limit", String(filters.limit));
+
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as AuditLogListResponse;
+}
+
+export async function generateRiskSummaryReport(
+  accessToken: string,
+  includeClosed = false
+): Promise<RiskSummaryReport> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/reports/risk-summary`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ include_closed: includeClosed }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return (await response.json()) as RiskSummaryReport;
+}
+
+export async function downloadRiskRegisterCsv(
+  accessToken: string
+): Promise<string> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/reports/risk-register.csv`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    }
+  );
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+  return await response.text();
 }

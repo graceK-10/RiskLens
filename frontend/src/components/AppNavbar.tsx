@@ -16,15 +16,18 @@ const navItems = [
   { href: "/documents", label: "Documents" },
   { href: "/assistant", label: "AI Assistant" },
   { href: "/risks/review", label: "Risk Review" },
+  { href: "/risks", label: "Risk Register" },
+  { href: "/reports", label: "Reports" },
+  { href: "/audit", label: "Audit Trail" },
 ];
 
 export function AppNavbar({ profile, onSignOut }: AppNavbarProps) {
   const pathname = usePathname();
 
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="border-b border-slate-200 bg-white print:hidden">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-6">
           <Link href="/dashboard" className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white">
               <ShieldCheck className="h-5 w-5" />
@@ -47,7 +50,7 @@ export function AppNavbar({ profile, onSignOut }: AppNavbarProps) {
             </div>
           </Link>
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex flex-wrap items-center gap-1">
             {navItems.map((item) => {
               const active = pathname === item.href;
               return (
