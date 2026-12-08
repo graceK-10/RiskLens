@@ -134,6 +134,8 @@ def test_csv_export_neutralizes_formula_injection() -> None:
         title="=CMD('calc')",
         description="Formula injection test.",
         category="access_control",
+        framework="soc_2",
+        framework_reference="=SOC2_REF",
         likelihood=4,
         impact=4,
         inherent_score=16,
@@ -150,8 +152,10 @@ def test_csv_export_neutralizes_formula_injection() -> None:
     csv_text = export_risk_register_csv([risk])
     rows = list(csv.reader(io.StringIO(csv_text)))
     assert rows[1][1] == "'=CMD('calc')"
-    assert rows[1][11] == "'+SUM(A1:A2)"
-    assert rows[1][12] == "'@malicious"
+    assert rows[1][3] == "soc_2"
+    assert rows[1][4] == "'=SOC2_REF"
+    assert rows[1][13] == "'+SUM(A1:A2)"
+    assert rows[1][14] == "'@malicious"
 
 
 def test_reports_endpoints_auth_markdown_and_org_isolation(monkeypatch) -> None:
@@ -173,6 +177,8 @@ def test_reports_endpoints_auth_markdown_and_org_isolation(monkeypatch) -> None:
         title="Weak MFA enforcement",
         description="Legacy VPN permits single-factor fallback.",
         category="access_control",
+        framework="iso_27001",
+        framework_reference="ISO 27001 A.8.5",
         likelihood=4,
         impact=5,
         inherent_score=20,
@@ -231,6 +237,7 @@ def test_reports_endpoints_auth_markdown_and_org_isolation(monkeypatch) -> None:
         assert body["total_risks_included"] == 1
         assert body["references"][0]["filename"] == "Password_Policy.pdf"
         assert "Weak MFA enforcement" in body["markdown_report"]
+        assert "iso_27001 (ISO 27001 A.8.5)" in body["markdown_report"]
         assert "17 (CRITICAL)" in body["markdown_report"]
 
         csv_a = client.get(

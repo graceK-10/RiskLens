@@ -24,6 +24,13 @@ RISK_STATUSES = (
     "closed",
 )
 
+COMPLIANCE_FRAMEWORKS = (
+    "general_grc",
+    "iso_27001",
+    "nist_csf",
+    "soc_2",
+)
+
 
 @dataclass(frozen=True)
 class RiskScoreResult:

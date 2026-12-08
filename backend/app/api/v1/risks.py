@@ -15,6 +15,7 @@ from app.schemas.risk import (
     AnalyzeDocumentResponse,
     ApproveFindingRequest,
     ApproveFindingResponse,
+    ComplianceFramework,
     IdentifiedRiskListResponse,
     IdentifiedRiskResponse,
     MitigationActionCreateRequest,
@@ -51,6 +52,8 @@ def _to_finding_response(finding: IdentifiedRisk) -> IdentifiedRiskResponse:
         title=finding.title,
         description=finding.description,
         category=finding.category,
+        framework=finding.framework,
+        framework_reference=finding.framework_reference,
         finding_type=finding.finding_type,
         suggested_likelihood=finding.suggested_likelihood,
         suggested_impact=finding.suggested_impact,
@@ -76,6 +79,8 @@ def _to_register_response(entry: RiskRegisterEntry) -> RiskRegisterResponse:
         title=entry.title,
         description=entry.description,
         category=entry.category,
+        framework=entry.framework,
+        framework_reference=entry.framework_reference,
         likelihood=entry.likelihood,
         impact=entry.impact,
         inherent_score=entry.inherent_score,
@@ -105,6 +110,7 @@ async def analyze_document_risks(
     current_user: Annotated[User, Depends(require_roles("admin", "analyst"))],
     db: Annotated[AsyncSession, Depends(get_db)],
     analyzer: Annotated[RiskAnalyzerService, Depends(get_risk_analyzer_service)],
+    framework: Annotated[ComplianceFramework, Query()] = "general_grc",
 ) -> AnalyzeDocumentResponse:
     """Run AI risk identification on an uploaded document and stage findings for review."""
     document = (
@@ -132,7 +138,11 @@ async def analyze_document_risks(
         )
     ).scalars().all()
 
-    analyzed = await analyzer.analyze_document(document=document, chunks=list(chunks))
+    analyzed = await analyzer.analyze_document(
+        document=document,
+        chunks=list(chunks),
+        framework=framework,
+    )
 
     created_findings: list[IdentifiedRisk] = []
     for item in analyzed:
@@ -143,6 +153,8 @@ async def analyze_document_risks(
             title=item.title,
             description=item.description,
             category=item.category,
+            framework=item.framework,
+            framework_reference=item.framework_reference,
             finding_type=item.finding_type,
             suggested_likelihood=item.suggested_likelihood,
             suggested_impact=item.suggested_impact,
@@ -166,6 +178,7 @@ async def analyze_document_risks(
         resource_id=str(document.id),
         details={
             "filename": document.filename,
+            "framework": framework,
             "findings_created": len(created_findings),
         },
         ip_address=client_ip,
@@ -177,6 +190,7 @@ async def analyze_document_risks(
     return AnalyzeDocumentResponse(
         document_id=document.id,
         filename=document.filename,
+        framework=framework,
         findings_created=len(created_findings),
         findings=[_to_finding_response(f) for f in created_findings],
     )
@@ -191,6 +205,7 @@ async def list_identified_risks(
         Query(),
     ] = None,
     document_id: Annotated[uuid.UUID | None, Query()] = None,
+    framework: Annotated[ComplianceFramework | None, Query()] = None,
 ) -> IdentifiedRiskListResponse:
     """List AI-identified risk findings scoped to the authenticated user's organisation."""
     stmt = select(IdentifiedRisk).where(IdentifiedRisk.org_id == current_user.org_id)
@@ -198,6 +213,8 @@ async def list_identified_risks(
         stmt = stmt.where(IdentifiedRisk.review_status == review_status)
     if document_id is not None:
         stmt = stmt.where(IdentifiedRisk.document_id == document_id)
+    if framework is not None:
+        stmt = stmt.where(IdentifiedRisk.framework == framework)
     stmt = stmt.order_by(IdentifiedRisk.created_at.desc())
 
     findings = (await db.execute(stmt)).scalars().all()
@@ -254,6 +271,12 @@ async def approve_finding(
         title=(payload.title.strip() if payload.title else finding.title),
         description=(payload.description.strip() if payload.description else finding.description),
         category=payload.category or finding.category,
+        framework=payload.framework or finding.framework,
+        framework_reference=(
+            (payload.framework_reference.strip() or None)
+            if payload.framework_reference is not None
+            else finding.framework_reference
+        ),
         likelihood=scores.likelihood,
         impact=scores.impact,
         inherent_score=scores.inherent_score,
@@ -376,6 +399,7 @@ async def list_risk_register(
     risk_status: Annotated[RiskStatus | None, Query(alias="status")] = None,
     category: Annotated[RiskCategory | None, Query()] = None,
     residual_rating: Annotated[Literal["low", "medium", "high", "critical"] | None, Query()] = None,
+    framework: Annotated[ComplianceFramework | None, Query()] = None,
 ) -> RiskRegisterListResponse:
     """List official risk register entries scoped strictly to the user's organisation."""
     stmt = select(RiskRegisterEntry).where(RiskRegisterEntry.org_id == current_user.org_id)
@@ -385,6 +409,8 @@ async def list_risk_register(
         stmt = stmt.where(RiskRegisterEntry.category == category)
     if residual_rating is not None:
         stmt = stmt.where(RiskRegisterEntry.residual_rating == residual_rating)
+    if framework is not None:
+        stmt = stmt.where(RiskRegisterEntry.framework == framework)
 
     stmt = stmt.order_by(
         RiskRegisterEntry.residual_score.desc(),
@@ -434,6 +460,12 @@ async def create_risk_register_entry(
         title=payload.title.strip(),
         description=payload.description.strip(),
         category=payload.category,
+        framework=payload.framework,
+        framework_reference=(
+            payload.framework_reference.strip() or None
+            if payload.framework_reference is not None
+            else None
+        ),
         likelihood=scores.likelihood,
         impact=scores.impact,
         inherent_score=scores.inherent_score,
@@ -506,6 +538,10 @@ async def update_risk_register_entry(
         entry.description = payload.description.strip()
     if payload.category is not None:
         entry.category = payload.category
+    if payload.framework is not None:
+        entry.framework = payload.framework
+    if payload.framework_reference is not None:
+        entry.framework_reference = payload.framework_reference.strip() or None
     if payload.existing_controls is not None:
         entry.existing_controls = payload.existing_controls.strip() or None
     if payload.recommended_mitigation is not None:

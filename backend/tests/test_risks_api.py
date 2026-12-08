@@ -41,6 +41,7 @@ class _FakeAnalyzerService:
         *,
         document: Document,
         chunks: list[DocumentChunk],
+        framework: str = "general_grc",
         max_chunks: int = 30,
     ) -> list[AnalyzedFinding]:
         chunk = chunks[0]
@@ -49,6 +50,8 @@ class _FakeAnalyzerService:
                 title="Missing MFA exception approval process",
                 description="Document mentions MFA exceptions without specifying approval authority.",
                 category="access_control",
+                framework=framework,
+                framework_reference="ISO 27001 A.8.5" if framework == "iso_27001" else None,
                 finding_type="missing_requirement",
                 suggested_likelihood=4,
                 suggested_impact=5,
@@ -69,6 +72,8 @@ class _FakeAnalyzerService:
                 title="Vague password rotation wording",
                 description="Review cycle says 'periodically' without a defined cadence.",
                 category="governance_compliance",
+                framework=framework,
+                framework_reference=None,
                 finding_type="unclear_documentation",
                 suggested_likelihood=2,
                 suggested_impact=3,
@@ -168,12 +173,14 @@ class _InMemoryRiskSession:
             org_id = params.get("org_id_1")
             review_status = params.get("review_status_1")
             document_id = params.get("document_id_1")
+            framework_filter = params.get("framework_1")
             matching_findings = [
                 f
                 for f in self.findings.values()
                 if f.org_id == org_id
                 and (review_status is None or f.review_status == review_status)
                 and (document_id is None or f.document_id == document_id)
+                and (framework_filter is None or f.framework == framework_filter)
             ]
             matching_findings.sort(key=lambda f: f.created_at, reverse=True)
             return _FakeResult(matching_findings)  # type: ignore[arg-type]
@@ -260,19 +267,22 @@ def test_analyze_approve_reject_and_deterministic_scoring(monkeypatch) -> None:
             == 404
         )
 
-        # Analyst scans document -> stages 2 pending findings, 0 register entries yet.
+        # Analyst scans document with ISO 27001 lens -> stages 2 pending findings, 0 register entries yet.
         scan = client.post(
-            f"/api/v1/risks/analyze/{doc_a.id}",
+            f"/api/v1/risks/analyze/{doc_a.id}?framework=iso_27001",
             headers={"Authorization": f"Bearer {analyst_token}"},
         )
         assert scan.status_code == 201
         scan_body = scan.json()
+        assert scan_body["framework"] == "iso_27001"
         assert scan_body["findings_created"] == 2
         assert len(session.register_entries) == 0
         assert session.audit_logs[-1].action == "document.risk_analyzed"
 
         first_finding_id = scan_body["findings"][0]["id"]
         second_finding_id = scan_body["findings"][1]["id"]
+        assert scan_body["findings"][0]["framework"] == "iso_27001"
+        assert scan_body["findings"][0]["framework_reference"] == "ISO 27001 A.8.5"
         assert scan_body["findings"][0]["suggested_inherent_score"] == 20
         assert scan_body["findings"][0]["suggested_inherent_rating"] == "critical"
 
@@ -320,6 +330,8 @@ def test_analyze_approve_reject_and_deterministic_scoring(monkeypatch) -> None:
         assert approve_body["risk_entry"]["inherent_rating"] == "critical"
         assert approve_body["risk_entry"]["residual_score"] == 11
         assert approve_body["risk_entry"]["residual_rating"] == "high"
+        assert approve_body["risk_entry"]["framework"] == "iso_27001"
+        assert approve_body["risk_entry"]["framework_reference"] == "ISO 27001 A.8.5"
         assert approve_body["risk_entry"]["status"] == "open"
         assert len(session.register_entries) == 1
         assert session.audit_logs[-1].action == "risk_finding.approved"

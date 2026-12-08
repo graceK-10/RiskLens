@@ -35,6 +35,19 @@ export function previewRiskScores(
   };
 }
 
+export const COMPLIANCE_FRAMEWORKS = [
+  { value: "general_grc", label: "General GRC" },
+  { value: "iso_27001", label: "ISO 27001" },
+  { value: "nist_csf", label: "NIST CSF" },
+  { value: "soc_2", label: "SOC 2" },
+] as const;
+
+export function formatFrameworkLabel(framework: string): string {
+  const match = COMPLIANCE_FRAMEWORKS.find((item) => item.value === framework);
+  if (match) return match.label;
+  return formatLabel(framework);
+}
+
 export function formatLabel(snakeCase: string): string {
   return snakeCase
     .split("_")

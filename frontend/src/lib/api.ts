@@ -5,6 +5,7 @@ import type {
   AskQuestionPayload,
   AskQuestionResponse,
   AuditLogListResponse,
+  ComplianceFramework,
   ConversationDetail,
   ConversationListResponse,
   DashboardAnalytics,
@@ -312,18 +313,19 @@ export async function deleteConversation(
 
 export async function analyzeDocumentRisks(
   accessToken: string,
-  documentId: string
+  documentId: string,
+  framework: ComplianceFramework = "general_grc"
 ): Promise<AnalyzeDocumentResponse> {
-  const response = await fetch(
-    `${API_BASE_URL}/api/v1/risks/analyze/${documentId}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      cache: "no-store",
-    }
-  );
+  const url = new URL(`${API_BASE_URL}/api/v1/risks/analyze/${documentId}`);
+  url.searchParams.set("framework", framework);
+
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
 
   if (!response.ok) {
     throw new ApiError(response.status, await parseErrorDetail(response));
@@ -408,7 +410,12 @@ export async function rejectRiskFinding(
 
 export async function fetchRiskRegister(
   accessToken: string,
-  filters?: { status?: string; category?: string; residual_rating?: string }
+  filters?: {
+    status?: string;
+    category?: string;
+    residual_rating?: string;
+    framework?: string;
+  }
 ): Promise<RiskRegisterListResponse> {
   const url = new URL(`${API_BASE_URL}/api/v1/risks/register`);
   if (filters?.status) url.searchParams.set("status", filters.status);
@@ -416,6 +423,7 @@ export async function fetchRiskRegister(
   if (filters?.residual_rating) {
     url.searchParams.set("residual_rating", filters.residual_rating);
   }
+  if (filters?.framework) url.searchParams.set("framework", filters.framework);
 
   const response = await fetch(url.toString(), {
     method: "GET",

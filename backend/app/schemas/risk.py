@@ -16,6 +16,7 @@ RiskCategory = Literal[
 
 RiskStatus = Literal["open", "in_progress", "mitigated", "accepted", "closed"]
 MitigationStatus = Literal["todo", "in_progress", "done"]
+ComplianceFramework = Literal["general_grc", "iso_27001", "nist_csf", "soc_2"]
 
 
 class RiskCitationResponse(BaseModel):
@@ -39,6 +40,8 @@ class IdentifiedRiskResponse(BaseModel):
     title: str
     description: str
     category: str
+    framework: str
+    framework_reference: str | None
     finding_type: str
     suggested_likelihood: int
     suggested_impact: int
@@ -66,6 +69,7 @@ class AnalyzeDocumentResponse(BaseModel):
 
     document_id: UUID
     filename: str
+    framework: str
     findings_created: int
     findings: list[IdentifiedRiskResponse]
 
@@ -76,6 +80,8 @@ class ApproveFindingRequest(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=255)
     description: str | None = Field(default=None, min_length=10)
     category: RiskCategory | None = None
+    framework: ComplianceFramework | None = None
+    framework_reference: str | None = Field(default=None, max_length=128)
     likelihood: int | None = Field(default=None, ge=1, le=5)
     impact: int | None = Field(default=None, ge=1, le=5)
     existing_controls: str | None = Field(default=None, max_length=4000)
@@ -100,6 +106,8 @@ class RiskRegisterResponse(BaseModel):
     title: str
     description: str
     category: str
+    framework: str
+    framework_reference: str | None
     likelihood: int
     impact: int
     inherent_score: int
@@ -130,6 +138,8 @@ class RiskRegisterCreateRequest(BaseModel):
     title: str = Field(min_length=3, max_length=255)
     description: str = Field(min_length=10)
     category: RiskCategory
+    framework: ComplianceFramework = "general_grc"
+    framework_reference: str | None = Field(default=None, max_length=128)
     likelihood: int = Field(ge=1, le=5)
     impact: int = Field(ge=1, le=5)
     existing_controls: str | None = Field(default=None, max_length=4000)
@@ -144,6 +154,8 @@ class RiskRegisterUpdateRequest(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=255)
     description: str | None = Field(default=None, min_length=10)
     category: RiskCategory | None = None
+    framework: ComplianceFramework | None = None
+    framework_reference: str | None = Field(default=None, max_length=128)
     likelihood: int | None = Field(default=None, ge=1, le=5)
     impact: int | None = Field(default=None, ge=1, le=5)
     existing_controls: str | None = Field(default=None, max_length=4000)

@@ -130,6 +130,12 @@ export interface ConversationDetail {
   messages: ConversationMessage[];
 }
 
+export type ComplianceFramework =
+  | "general_grc"
+  | "iso_27001"
+  | "nist_csf"
+  | "soc_2";
+
 export interface RiskCitation {
   document_id: string;
   filename: string;
@@ -147,6 +153,8 @@ export interface IdentifiedRiskItem {
   title: string;
   description: string;
   category: string;
+  framework: string;
+  framework_reference: string | null;
   finding_type:
     | "missing_requirement"
     | "unclear_documentation"
@@ -174,6 +182,7 @@ export interface IdentifiedRiskListResponse {
 export interface AnalyzeDocumentResponse {
   document_id: string;
   filename: string;
+  framework: string;
   findings_created: number;
   findings: IdentifiedRiskItem[];
 }
@@ -182,6 +191,8 @@ export interface ApproveFindingPayload {
   title?: string;
   description?: string;
   category?: string;
+  framework?: ComplianceFramework;
+  framework_reference?: string;
   likelihood?: number;
   impact?: number;
   existing_controls?: string;
@@ -198,6 +209,8 @@ export interface RiskRegisterItem {
   title: string;
   description: string;
   category: string;
+  framework: string;
+  framework_reference: string | null;
   likelihood: number;
   impact: number;
   inherent_score: number;
@@ -229,6 +242,8 @@ export interface RiskRegisterCreatePayload {
   title: string;
   description: string;
   category: string;
+  framework?: ComplianceFramework;
+  framework_reference?: string;
   likelihood: number;
   impact: number;
   existing_controls?: string;
@@ -241,6 +256,8 @@ export interface RiskRegisterUpdatePayload {
   title?: string;
   description?: string;
   category?: string;
+  framework?: ComplianceFramework;
+  framework_reference?: string;
   likelihood?: number;
   impact?: number;
   existing_controls?: string;

@@ -140,6 +140,7 @@ class _InMemoryPhase5Session:
             status_filter = params.get("status_1")
             cat_filter = params.get("category_1")
             rating_filter = params.get("residual_rating_1")
+            framework_filter = params.get("framework_1")
             rows = [
                 e
                 for e in self.register_entries.values()
@@ -147,6 +148,7 @@ class _InMemoryPhase5Session:
                 and (status_filter is None or e.status == status_filter)
                 and (cat_filter is None or e.category == cat_filter)
                 and (rating_filter is None or e.residual_rating == rating_filter)
+                and (framework_filter is None or e.framework == framework_filter)
             ]
             rows.sort(key=lambda e: (e.residual_score, e.created_at), reverse=True)
             return _FakeResult(rows)  # type: ignore[arg-type]
@@ -246,6 +248,8 @@ def test_register_crud_mitigation_analytics_and_audit(monkeypatch) -> None:
                 "title": "Unencrypted backup storage",
                 "description": "Nightly database backups lack customer-managed KMS encryption.",
                 "category": "data_protection",
+                "framework": "nist_csf",
+                "framework_reference": "NIST CSF PR.DS-01",
                 "likelihood": 4,
                 "impact": 5,
                 "existing_controls": "Restricted IAM access",
@@ -257,10 +261,26 @@ def test_register_crud_mitigation_analytics_and_audit(monkeypatch) -> None:
         assert created.status_code == 201
         risk = created.json()
         risk_id = risk["id"]
+        assert risk["framework"] == "nist_csf"
+        assert risk["framework_reference"] == "NIST CSF PR.DS-01"
         assert risk["inherent_score"] == 20
         assert risk["inherent_rating"] == "critical"
         assert risk["residual_score"] == 17
         assert risk["residual_rating"] == "critical"
+
+        # Framework filter returns matching entries.
+        nist_list = client.get(
+            "/api/v1/risks/register?framework=nist_csf",
+            headers={"Authorization": f"Bearer {viewer_token}"},
+        )
+        assert nist_list.status_code == 200
+        assert nist_list.json()["total"] == 1
+        soc_list = client.get(
+            "/api/v1/risks/register?framework=soc_2",
+            headers={"Authorization": f"Bearer {viewer_token}"},
+        )
+        assert soc_list.status_code == 200
+        assert soc_list.json()["total"] == 0
 
         # Update control_effectiveness=5 -> residual recalculates to 20*0.40 = 8 (medium).
         updated = client.patch(

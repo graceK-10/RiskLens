@@ -96,14 +96,19 @@ def _render_markdown_report(
     if risks:
         lines.extend(
             [
-                "| Title | Category | Status | Inherent | Residual |",
-                "| :--- | :--- | :--- | :--- | :--- |",
+                "| Title | Category | Framework | Status | Inherent | Residual |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |",
             ]
         )
         for risk in risks:
             safe_title = risk.title.replace("|", "\\|")
+            fw_base = risk.framework or "general_grc"
+            fw_label = fw_base
+            if risk.framework_reference:
+                safe_ref = risk.framework_reference.replace("|", "\\|")
+                fw_label = f"{fw_base} ({safe_ref})"
             lines.append(
-                f"| {safe_title} | {risk.category} | {risk.status} | "
+                f"| {safe_title} | {risk.category} | {fw_label} | {risk.status} | "
                 f"{risk.inherent_score} ({risk.inherent_rating.upper()}) | "
                 f"{risk.residual_score} ({risk.residual_rating.upper()}) |"
             )
@@ -147,6 +152,8 @@ def export_risk_register_csv(risks: list[RiskRegisterEntry]) -> str:
             "id",
             "title",
             "category",
+            "framework",
+            "framework_reference",
             "status",
             "likelihood",
             "impact",
@@ -166,6 +173,8 @@ def export_risk_register_csv(risks: list[RiskRegisterEntry]) -> str:
                 str(risk.id),
                 _sanitize_csv_cell(risk.title),
                 _sanitize_csv_cell(risk.category),
+                _sanitize_csv_cell(risk.framework or "general_grc"),
+                _sanitize_csv_cell(risk.framework_reference),
                 _sanitize_csv_cell(risk.status),
                 risk.likelihood,
                 risk.impact,
@@ -249,6 +258,8 @@ class ReportGeneratorService:
                 {
                     "title": r.title,
                     "category": r.category,
+                    "framework": r.framework or "general_grc",
+                    "framework_reference": r.framework_reference,
                     "status": r.status,
                     "inherent_score": r.inherent_score,
                     "inherent_rating": r.inherent_rating,

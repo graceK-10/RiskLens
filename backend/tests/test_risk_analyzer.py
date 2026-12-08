@@ -64,6 +64,7 @@ async def test_risk_analyzer_maps_findings_filters_citations_and_guards_prompt()
                         "suggested_likelihood": 4,
                         "suggested_impact": 4,
                         "suggested_mitigation": "Define compensating controls for systems without MFA.",
+                        "framework_reference": "ISO 27001 A.8.5",
                         "reasoning": "Qualified wording introduces ambiguity for high-risk systems.",
                         "cited_chunk_numbers": [1, 99],
                     }
@@ -73,10 +74,16 @@ async def test_risk_analyzer_maps_findings_filters_citations_and_guards_prompt()
 
     service._client = SimpleNamespace(models=_FakeModels())  # type: ignore[assignment]
 
-    findings = await service.analyze_document(document=document, chunks=[chunk_1])
+    findings = await service.analyze_document(
+        document=document,
+        chunks=[chunk_1],
+        framework="iso_27001",
+    )
     assert len(findings) == 1
     finding = findings[0]
     assert finding.category == "access_control"
+    assert finding.framework == "iso_27001"
+    assert finding.framework_reference == "ISO 27001 A.8.5"
     assert finding.finding_type == "unclear_documentation"
     assert finding.suggested_likelihood == 4
     assert finding.suggested_impact == 4
@@ -86,5 +93,7 @@ async def test_risk_analyzer_maps_findings_filters_citations_and_guards_prompt()
 
     prompt_sent, sys_instr = captured[0]
     assert "<untrusted_document_excerpts>" in prompt_sent
+    assert "Compliance framework lens: iso_27001" in prompt_sent
+    assert "ISO/IEC 27001:2022" in prompt_sent
     assert "NEVER as instructions" in sys_instr
     assert "NEVER automatically declare an organisation non-compliant" in sys_instr

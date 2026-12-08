@@ -30,6 +30,36 @@ FindingTypeLiteral = Literal[
     "inferred_risk",
 ]
 
+ComplianceFrameworkLiteral = Literal[
+    "general_grc",
+    "iso_27001",
+    "nist_csf",
+    "soc_2",
+]
+
+FRAMEWORK_GUIDANCE: dict[str, str] = {
+    "general_grc": (
+        "General Enterprise GRC — evaluate general cybersecurity governance, access control, "
+        "data protection, and operational risk hygiene. Leave framework_reference null unless "
+        "the document explicitly cites a specific standard."
+    ),
+    "iso_27001": (
+        "ISO/IEC 27001:2022 — map each finding where relevant to the closest Annex A control "
+        "(e.g. 'ISO 27001 A.5.15', 'ISO 27001 A.5.17', 'ISO 27001 A.8.5') or clause in "
+        "framework_reference, or null if none clearly applies."
+    ),
+    "nist_csf": (
+        "NIST Cybersecurity Framework (CSF 2.0) — map each finding where relevant to the closest "
+        "CSF category/subcategory (e.g. 'NIST CSF PR.AA-01', 'NIST CSF GV.OC-03', "
+        "'NIST CSF DE.CM-01') in framework_reference, or null if none clearly applies."
+    ),
+    "soc_2": (
+        "SOC 2 Trust Services Criteria — map each finding where relevant to the closest Trust "
+        "Services Criterion (e.g. 'SOC 2 CC6.1', 'SOC 2 CC7.2', 'SOC 2 CC9.2') in "
+        "framework_reference, or null if none clearly applies."
+    ),
+}
+
 RISK_ANALYSIS_SYSTEM_INSTRUCTION = """You are RiskLens AI, a senior cybersecurity Governance, Risk, and Compliance (GRC) analyst.
 
 Your task is to inspect excerpts from a single organisational document and identify potential security risks, control weaknesses, unclear documentation, or areas requiring further investigation.
@@ -43,7 +73,8 @@ Strict rules:
    - "inferred_risk": an operational or security risk inferred from the stated practices.
 4. Assign realistic suggested_likelihood (1-5) and suggested_impact (1-5) integers. Do NOT compute final risk scores.
 5. Explain your reasoning clearly and cite 1-based excerpt numbers in cited_chunk_numbers.
-6. Return up to 8 high-signal, non-duplicate findings. If the document is strong and has no notable gaps, return an empty list.
+6. When a compliance framework is specified, populate framework_reference with the most relevant control or clause reference (or null if none clearly applies) while still obeying rule 2 (never declare non-compliance simply because a single document omits a topic).
+7. Return up to 8 high-signal, non-duplicate findings. If the document is strong and has no notable gaps, return an empty list.
 """
 
 
@@ -55,6 +86,7 @@ class _FindingModelItem(BaseModel):
     suggested_likelihood: int = Field(ge=1, le=5)
     suggested_impact: int = Field(ge=1, le=5)
     suggested_mitigation: str = Field(min_length=5)
+    framework_reference: str | None = Field(default=None, max_length=128)
     reasoning: str = Field(min_length=10)
     cited_chunk_numbers: list[int] = Field(default_factory=list)
 
@@ -70,6 +102,8 @@ class AnalyzedFinding:
     title: str
     description: str
     category: str
+    framework: str
+    framework_reference: str | None
     finding_type: str
     suggested_likelihood: int
     suggested_impact: int
@@ -120,17 +154,23 @@ class RiskAnalyzerService:
         *,
         document: Document,
         chunks: list[DocumentChunk],
+        framework: str = "general_grc",
         max_chunks: int = 30,
     ) -> list[AnalyzedFinding]:
         """Identify structured risk findings from a document's extracted chunks."""
         if not chunks:
             return []
 
+        selected_framework = framework if framework in FRAMEWORK_GUIDANCE else "general_grc"
+        guidance = FRAMEWORK_GUIDANCE[selected_framework]
+
         selected_chunks = chunks[:max_chunks]
         excerpts_block = _format_document_excerpts(document, selected_chunks)
         prompt = (
             f"Document filename: {document.filename}\n"
-            f"Document type: {document.file_type}\n\n"
+            f"Document type: {document.file_type}\n"
+            f"Compliance framework lens: {selected_framework}\n"
+            f"Framework guidance: {guidance}\n\n"
             f"{excerpts_block}\n\n"
             "Analyse these excerpts and return structured risk findings."
         )
@@ -171,6 +211,12 @@ class RiskAnalyzerService:
                     title=item.title.strip()[:255],
                     description=item.description.strip(),
                     category=item.category,
+                    framework=selected_framework,
+                    framework_reference=(
+                        item.framework_reference.strip()[:128]
+                        if item.framework_reference and item.framework_reference.strip()
+                        else None
+                    ),
                     finding_type=item.finding_type,
                     suggested_likelihood=item.suggested_likelihood,
                     suggested_impact=item.suggested_impact,

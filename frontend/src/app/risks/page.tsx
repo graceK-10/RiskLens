@@ -26,12 +26,15 @@ import {
   updateRiskRegisterEntry,
 } from "@/lib/api";
 import {
+  COMPLIANCE_FRAMEWORKS,
+  formatFrameworkLabel,
   formatLabel,
   previewRiskScores,
   ratingBadgeClasses,
 } from "@/lib/riskScoring";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import type {
+  ComplianceFramework,
   MitigationActionItem,
   RiskRegisterItem,
   UserProfile,
@@ -65,11 +68,15 @@ export default function RiskRegisterPage() {
 
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [ratingFilter, setRatingFilter] = useState<string>("");
+  const [frameworkFilter, setFrameworkFilter] = useState<string>("");
 
   const [showNewForm, setShowNewForm] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newCategory, setNewCategory] = useState<string>("access_control");
+  const [newFramework, setNewFramework] =
+    useState<ComplianceFramework>("general_grc");
+  const [newFrameworkRef, setNewFrameworkRef] = useState("");
   const [newLikelihood, setNewLikelihood] = useState<number>(3);
   const [newImpact, setNewImpact] = useState<number>(4);
   const [newControls, setNewControls] = useState("");
@@ -155,15 +162,21 @@ export default function RiskRegisterPage() {
 
   const canModify = profile?.role === "admin" || profile?.role === "analyst";
 
-  const applyFilters = async (nextStatus: string, nextRating: string) => {
+  const applyFilters = async (
+    nextStatus: string,
+    nextRating: string,
+    nextFramework: string
+  ) => {
     if (!accessToken) return;
     setStatusFilter(nextStatus);
     setRatingFilter(nextRating);
+    setFrameworkFilter(nextFramework);
     setErrorMessage(null);
     try {
       const list = await fetchRiskRegister(accessToken, {
         status: nextStatus || undefined,
         residual_rating: nextRating || undefined,
+        framework: nextFramework || undefined,
       });
       setRisks(list.items);
     } catch (error) {
@@ -185,6 +198,8 @@ export default function RiskRegisterPage() {
         title: newTitle.trim(),
         description: newDescription.trim(),
         category: newCategory,
+        framework: newFramework,
+        framework_reference: newFrameworkRef.trim() || undefined,
         likelihood: newLikelihood,
         impact: newImpact,
         existing_controls: newControls.trim() || undefined,
@@ -195,6 +210,8 @@ export default function RiskRegisterPage() {
       setShowNewForm(false);
       setNewTitle("");
       setNewDescription("");
+      setNewFramework("general_grc");
+      setNewFrameworkRef("");
       setNewControls("");
       setNewMitigation("");
       setSuccessMessage(
@@ -437,6 +454,41 @@ export default function RiskRegisterPage() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Compliance Framework
+                </label>
+                <select
+                  value={newFramework}
+                  onChange={(e) =>
+                    setNewFramework(e.target.value as ComplianceFramework)
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                >
+                  {COMPLIANCE_FRAMEWORKS.map((fw) => (
+                    <option key={fw.value} value={fw.value}>
+                      {fw.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  Control Reference (Optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={128}
+                  value={newFrameworkRef}
+                  onChange={(e) => setNewFrameworkRef(e.target.value)}
+                  placeholder="e.g. ISO 27001 A.5.17 or SOC 2 CC6.1"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-medium text-slate-700">
                 Description *
@@ -564,7 +616,9 @@ export default function RiskRegisterPage() {
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <select
             value={statusFilter}
-            onChange={(e) => void applyFilters(e.target.value, ratingFilter)}
+            onChange={(e) =>
+              void applyFilters(e.target.value, ratingFilter, frameworkFilter)
+            }
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
           >
             <option value="">All Statuses</option>
@@ -577,7 +631,9 @@ export default function RiskRegisterPage() {
 
           <select
             value={ratingFilter}
-            onChange={(e) => void applyFilters(statusFilter, e.target.value)}
+            onChange={(e) =>
+              void applyFilters(statusFilter, e.target.value, frameworkFilter)
+            }
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
           >
             <option value="">All Residual Severities</option>
@@ -585,6 +641,22 @@ export default function RiskRegisterPage() {
             <option value="high">High</option>
             <option value="medium">Medium</option>
             <option value="low">Low</option>
+          </select>
+
+          <select
+            aria-label="Filter by Compliance Framework"
+            value={frameworkFilter}
+            onChange={(e) =>
+              void applyFilters(statusFilter, ratingFilter, e.target.value)
+            }
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+          >
+            <option value="">All Frameworks</option>
+            {COMPLIANCE_FRAMEWORKS.map((fw) => (
+              <option key={fw.value} value={fw.value}>
+                {fw.label}
+              </option>
+            ))}
           </select>
 
           <span className="ml-auto text-xs text-slate-500">
@@ -617,6 +689,12 @@ export default function RiskRegisterPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
                           {formatLabel(risk.category)}
+                        </span>
+                        <span className="rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                          {formatFrameworkLabel(risk.framework)}
+                          {risk.framework_reference
+                            ? ` · ${risk.framework_reference}`
+                            : ""}
                         </span>
                         <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
                           L{risk.likelihood} &times; I{risk.impact} · Control{" "}

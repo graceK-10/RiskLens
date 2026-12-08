@@ -49,6 +49,10 @@ class IdentifiedRisk(Base):
             "review_status IN ('pending', 'approved', 'rejected')",
             name="valid_review_status",
         ),
+        CheckConstraint(
+            "framework IN ('general_grc', 'iso_27001', 'nist_csf', 'soc_2')",
+            name="valid_identified_risk_framework",
+        ),
         Index("ix_identified_risks_org_status", "org_id", "review_status", "created_at"),
     )
 
@@ -73,6 +77,13 @@ class IdentifiedRisk(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(String(64), nullable=False)
+    framework: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="general_grc",
+        server_default="general_grc",
+    )
+    framework_reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
     finding_type: Mapped[str] = mapped_column(String(32), nullable=False)
     suggested_likelihood: Mapped[int] = mapped_column(Integer, nullable=False)
     suggested_impact: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -130,6 +141,10 @@ class RiskRegisterEntry(Base):
             "status IN ('open', 'in_progress', 'mitigated', 'accepted', 'closed')",
             name="valid_register_status",
         ),
+        CheckConstraint(
+            "framework IN ('general_grc', 'iso_27001', 'nist_csf', 'soc_2')",
+            name="valid_register_risk_framework",
+        ),
         Index("ix_risk_register_org_status", "org_id", "status", "residual_score"),
     )
 
@@ -154,6 +169,13 @@ class RiskRegisterEntry(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(String(64), nullable=False)
+    framework: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="general_grc",
+        server_default="general_grc",
+    )
+    framework_reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
     likelihood: Mapped[int] = mapped_column(Integer, nullable=False)
     impact: Mapped[int] = mapped_column(Integer, nullable=False)
     inherent_score: Mapped[int] = mapped_column(Integer, nullable=False)
