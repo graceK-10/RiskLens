@@ -1,4 +1,8 @@
 import type {
+  AskQuestionPayload,
+  AskQuestionResponse,
+  ConversationDetail,
+  ConversationListResponse,
   DocumentDetail,
   DocumentItem,
   DocumentListResponse,
@@ -207,4 +211,85 @@ export async function searchDocumentsSemantic(
   }
 
   return (await response.json()) as DocumentSearchResponse;
+}
+
+export async function askAssistant(
+  accessToken: string,
+  payload: AskQuestionPayload
+): Promise<AskQuestionResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/assistant/ask`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as AskQuestionResponse;
+}
+
+export async function fetchConversations(
+  accessToken: string
+): Promise<ConversationListResponse> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/assistant/conversations`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as ConversationListResponse;
+}
+
+export async function fetchConversationDetail(
+  accessToken: string,
+  conversationId: string
+): Promise<ConversationDetail> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/assistant/conversations/${conversationId}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as ConversationDetail;
+}
+
+export async function deleteConversation(
+  accessToken: string,
+  conversationId: string
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/assistant/conversations/${conversationId}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
 }

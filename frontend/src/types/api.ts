@@ -76,3 +76,56 @@ export interface DocumentSearchResponse {
   query: string;
   results: RetrievedChunk[];
 }
+
+export interface CitationItem {
+  document_id: string;
+  filename: string;
+  chunk_id: string;
+  page_number: number | null;
+  section_heading: string | null;
+  similarity: number;
+  excerpt: string;
+}
+
+export interface ConversationMessage {
+  id: string;
+  role: "user" | "assistant" | string;
+  content: string;
+  citations: CitationItem[];
+  created_at: string;
+}
+
+export interface AskQuestionPayload {
+  question: string;
+  conversation_id?: string;
+  document_ids?: string[];
+  top_k?: number;
+}
+
+export interface AskQuestionResponse {
+  conversation_id: string;
+  title: string;
+  found_in_documents: boolean;
+  user_message: ConversationMessage;
+  assistant_message: ConversationMessage;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationListResponse {
+  items: ConversationSummary[];
+  total: number;
+}
+
+export interface ConversationDetail {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  messages: ConversationMessage[];
+}

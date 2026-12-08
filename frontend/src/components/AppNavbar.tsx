@@ -14,6 +14,7 @@ interface AppNavbarProps {
 const navItems = [
   { href: "/dashboard", label: "Overview" },
   { href: "/documents", label: "Documents" },
+  { href: "/assistant", label: "AI Assistant" },
 ];
 
 export function AppNavbar({ profile, onSignOut }: AppNavbarProps) {

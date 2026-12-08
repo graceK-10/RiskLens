@@ -204,13 +204,22 @@ export default function DashboardPage() {
                 semantic indexing.
               </p>
             </div>
-            <Link
-              href="/documents"
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
-            >
-              Open Document Vault
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/documents"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                Open Document Vault
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/assistant"
+                className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+              >
+                Open AI Assistant
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         </section>
       </main>
