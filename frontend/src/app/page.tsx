@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   ClipboardCheck,
   FileText,
@@ -58,9 +59,23 @@ export default function HomePage() {
             </div>
           </div>
 
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-            Phase 1 · Foundation
-          </span>
+          <nav className="flex items-center gap-3">
+            <span className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 sm:inline-block">
+              Phase 1 · Foundation
+            </span>
+            <Link
+              href="/login"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Sign In
+            </Link>
+            <Link
+              href="/dashboard"
+              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
+            >
+              Dashboard
+            </Link>
+          </nav>
         </div>
       </header>
 
@@ -85,7 +100,7 @@ export default function HomePage() {
               Platform Roadmap
             </h2>
             <span className="text-xs text-slate-500">
-              Next up: Step 1.4 Supabase Database &amp; Auth
+              Phase 1 Auth &amp; Database active — Phase 2 up next
             </span>
           </div>
 
