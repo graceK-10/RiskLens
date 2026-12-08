@@ -129,3 +129,93 @@ export interface ConversationDetail {
   updated_at: string;
   messages: ConversationMessage[];
 }
+
+export interface RiskCitation {
+  document_id: string;
+  filename: string;
+  chunk_id: string;
+  page_number: number | null;
+  section_heading: string | null;
+  excerpt: string;
+}
+
+export interface IdentifiedRiskItem {
+  id: string;
+  org_id: string;
+  document_id: string;
+  created_by: string | null;
+  title: string;
+  description: string;
+  category: string;
+  finding_type:
+    | "missing_requirement"
+    | "unclear_documentation"
+    | "inferred_risk"
+    | string;
+  suggested_likelihood: number;
+  suggested_impact: number;
+  suggested_inherent_score: number;
+  suggested_inherent_rating: string;
+  suggested_mitigation: string | null;
+  reasoning: string;
+  citations: RiskCitation[];
+  review_status: "pending" | "approved" | "rejected" | string;
+  review_notes: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface IdentifiedRiskListResponse {
+  items: IdentifiedRiskItem[];
+  total: number;
+}
+
+export interface AnalyzeDocumentResponse {
+  document_id: string;
+  filename: string;
+  findings_created: number;
+  findings: IdentifiedRiskItem[];
+}
+
+export interface ApproveFindingPayload {
+  title?: string;
+  description?: string;
+  category?: string;
+  likelihood?: number;
+  impact?: number;
+  existing_controls?: string;
+  control_effectiveness: number;
+  recommended_mitigation?: string;
+  review_notes?: string;
+}
+
+export interface RiskRegisterItem {
+  id: string;
+  org_id: string;
+  source_finding_id: string | null;
+  document_id: string | null;
+  title: string;
+  description: string;
+  category: string;
+  likelihood: number;
+  impact: number;
+  inherent_score: number;
+  inherent_rating: string;
+  existing_controls: string | null;
+  control_effectiveness: number;
+  residual_score: number;
+  residual_rating: string;
+  recommended_mitigation: string | null;
+  citations: RiskCitation[];
+  status: string;
+  owner_id: string | null;
+  approved_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApproveFindingResponse {
+  finding: IdentifiedRiskItem;
+  risk_entry: RiskRegisterItem;
+}

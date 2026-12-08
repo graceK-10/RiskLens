@@ -1,4 +1,7 @@
 import type {
+  AnalyzeDocumentResponse,
+  ApproveFindingPayload,
+  ApproveFindingResponse,
   AskQuestionPayload,
   AskQuestionResponse,
   ConversationDetail,
@@ -8,6 +11,8 @@ import type {
   DocumentListResponse,
   DocumentSearchResponse,
   HealthResponse,
+  IdentifiedRiskItem,
+  IdentifiedRiskListResponse,
   OnboardPayload,
   OrgDashboardSummary,
   UserProfile,
@@ -292,4 +297,100 @@ export async function deleteConversation(
   if (!response.ok) {
     throw new ApiError(response.status, await parseErrorDetail(response));
   }
+}
+
+export async function analyzeDocumentRisks(
+  accessToken: string,
+  documentId: string
+): Promise<AnalyzeDocumentResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/risks/analyze/${documentId}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as AnalyzeDocumentResponse;
+}
+
+export async function fetchIdentifiedRisks(
+  accessToken: string,
+  reviewStatus?: "pending" | "approved" | "rejected"
+): Promise<IdentifiedRiskListResponse> {
+  const url = new URL(`${API_BASE_URL}/api/v1/risks/findings`);
+  if (reviewStatus) {
+    url.searchParams.set("review_status", reviewStatus);
+  }
+
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as IdentifiedRiskListResponse;
+}
+
+export async function approveRiskFinding(
+  accessToken: string,
+  findingId: string,
+  payload: ApproveFindingPayload
+): Promise<ApproveFindingResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/risks/findings/${findingId}/approve`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as ApproveFindingResponse;
+}
+
+export async function rejectRiskFinding(
+  accessToken: string,
+  findingId: string,
+  reviewNotes?: string
+): Promise<IdentifiedRiskItem> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/risks/findings/${findingId}/reject`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ review_notes: reviewNotes || undefined }),
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorDetail(response));
+  }
+
+  return (await response.json()) as IdentifiedRiskItem;
 }

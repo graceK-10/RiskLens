@@ -151,7 +151,7 @@ npm run build
   - [x] 4.1 `identified_risks` & `risk_register` models and Alembic migration `0004` (with RLS)
   - [x] 4.2 Deterministic risk scoring engine (`risk_scoring.py`) & structured Gemini risk analyzer (`risk_analyzer.py`)
   - [x] 4.3 Risk Intelligence API (`/api/v1/risks/analyze`, `/findings`, `/approve`, `/reject`) & security tests
-  - [ ] 4.4 Frontend Risk Review Queue UI (`/risks/review`)
+  - [x] 4.4 Frontend Risk Review Queue UI (`/risks/review`)
   - [ ] 4.5 Verify Phase 4 end-to-end
 - [ ] **Phase 5: Risk Management & Reporting**
 - [ ] **Phase 6: Quality & Deployment**

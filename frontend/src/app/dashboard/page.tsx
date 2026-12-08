@@ -132,9 +132,13 @@ export default function DashboardPage() {
               <p className="mt-3 text-3xl font-bold text-slate-900">
                 {summary?.open_risk_count ?? 0}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Populated in Phase 4–5
-              </p>
+              <Link
+                href="/risks/review"
+                className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 hover:underline"
+              >
+                Review AI Findings
+                <ArrowRight className="h-3 w-3" />
+              </Link>
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
